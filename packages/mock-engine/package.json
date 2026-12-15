@@ -1,0 +1,11 @@
+{
+  "name": "@lap/mock-engine",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@lap/engine-api": "0.0.1"
+  }
+}
