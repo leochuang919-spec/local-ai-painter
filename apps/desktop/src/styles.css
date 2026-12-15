@@ -1,0 +1,89 @@
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --text: #1d2330;
+  --muted: #6b7280;
+  --border: #d9dde4;
+  --accent: #3b6ef5;
+  --danger: #d64545;
+  --radius: 10px;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --panel: #1d2128;
+    --text: #e6e8ec;
+    --muted: #9aa1ad;
+    --border: #343a44;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 0 0 12px; }
+
+.app-header {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+  padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+}
+.badge { font-size: 0.8rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); }
+.badge-mock { background: #fff4d6; color: #7a5a00; border-color: #f0d68a; }
+
+.layout {
+  display: grid; gap: 16px; padding: 16px;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  grid-template-areas: 'form results' 'form history';
+  align-items: start;
+}
+.layout > .panel:nth-child(1) { grid-area: form; }
+.layout > .panel:nth-child(2) { grid-area: results; }
+.layout > .panel:nth-child(3) { grid-area: history; }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; grid-template-areas: 'form' 'results' 'history'; padding: 10px; }
+}
+
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form .field { display: flex; flex-direction: column; gap: 4px; }
+.form .field > label { font-weight: 600; font-size: 0.95rem; }
+.form small { font-size: 0.8rem; }
+input, select, textarea {
+  font: inherit; font-weight: 400; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 100%;
+}
+textarea { resize: vertical; }
+[aria-invalid='true'] { border-color: var(--danger); }
+.field-error { color: var(--danger); font-weight: 400; font-size: 0.85rem; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row { display: flex; gap: 8px; }
+.row-between { display: flex; justify-content: space-between; align-items: baseline; }
+
+button { font: inherit; border-radius: 8px; padding: 10px 16px; cursor: pointer; border: 1px solid transparent; }
+.primary { background: var(--accent); color: #fff; font-weight: 700; font-size: 1.05rem; }
+.danger { background: var(--danger); color: #fff; font-weight: 700; font-size: 1.05rem; }
+.secondary { background: var(--bg); border-color: var(--border); color: var(--text); white-space: nowrap; }
+.link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; font-size: 0.85rem; cursor: pointer; }
+
+.muted { color: var(--muted); }
+.error { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); padding: 8px 12px; border-radius: 8px; }
+
+.progress { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.progress-track { height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); transition: width 0.15s; }
+.progress-fill.status-failed { background: var(--danger); }
+.progress-fill.status-cancelled { background: var(--muted); }
+.progress-label { font-size: 0.85rem; color: var(--muted); }
+
+.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.grid-small { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.card { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.card img { display: block; width: 100%; height: auto; }
+.card-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 8px; font-size: 0.8rem; }
