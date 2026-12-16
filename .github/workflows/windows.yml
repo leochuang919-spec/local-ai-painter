@@ -1,6 +1,7 @@
 name: Windows 安裝檔
 
 # 在 GitHub 提供的免費 Windows 電腦上打包安裝檔（.exe）與免安裝版。
+# 安裝檔內含 stable-diffusion.cpp 的 Windows CPU 版引擎。
 # 完成後到 Actions 頁面該次執行的「Artifacts」區下載。
 
 on:
@@ -24,8 +25,13 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
       - run: npm ci
+      - name: 下載繪圖引擎（stable-diffusion.cpp，Windows CPU 版）
+        run: node scripts/fetch-engine.mjs win-x64-cpu apps/desktop/src-tauri/engines/cpu
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALLOW_UNPINNED: '1'
       - name: 打包
-        run: npx tauri build
+        run: npx tauri build --config src-tauri/tauri.engines.conf.json
         working-directory: apps/desktop
       - name: 上傳安裝檔
         uses: actions/upload-artifact@v4
@@ -33,9 +39,16 @@ jobs:
           name: windows-installer
           path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      - name: 整理免安裝版（程式 + 引擎）
+        shell: pwsh
+        run: |
+          $dst = "portable/LocalAIPainter"
+          New-Item -ItemType Directory -Force "$dst/engines" | Out-Null
+          Copy-Item apps/desktop/src-tauri/target/release/local-ai-painter.exe $dst/
+          Copy-Item -Recurse apps/desktop/src-tauri/engines/cpu "$dst/engines/cpu"
       - name: 上傳免安裝版
         uses: actions/upload-artifact@v4
         with:
           name: windows-portable
-          path: apps/desktop/src-tauri/target/release/local-ai-painter.exe
+          path: portable/
           if-no-files-found: error

@@ -1,11 +1,12 @@
 //! 桌面程式的 Rust 後端。
 //!
-//! 目前只提供基本資訊；之後的里程碑會在這裡加入：
-//! - 引擎管理（啟動、監控 stable-diffusion.cpp 的 sd-server，失敗時退回 CPU）
-//! - 模型下載（續傳、SHA-256 驗證）
-//! - 硬體偵測（CPU、記憶體、GPU、VRAM）
+//! - 引擎管理（engine.rs）：啟動、監控、停止 stable-diffusion.cpp 的 sd-server
+//! - 之後加入：模型下載（續傳、SHA-256 驗證）、硬體偵測（CPU、記憶體、GPU、VRAM）
+
+mod engine;
 
 use serde::Serialize;
+use tauri::{Manager, RunEvent};
 
 #[derive(Serialize)]
 pub struct AppInfo {
@@ -27,9 +28,22 @@ fn app_info() -> AppInfo {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info])
-        .run(tauri::generate_context!())
-        .expect("啟動桌面程式失敗");
+        .plugin(tauri_plugin_http::init())
+        .manage(engine::EngineState::default())
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            engine::engine_start,
+            engine::engine_stop,
+            engine::engine_paths
+        ])
+        .build(tauri::generate_context!())
+        .expect("啟動桌面程式失敗")
+        .run(|app, event| {
+            // 關閉程式時一併停止繪圖引擎
+            if let RunEvent::Exit = event {
+                app.state::<engine::EngineState>().stop();
+            }
+        });
 }
 
 #[cfg(test)]

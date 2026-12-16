@@ -13,6 +13,7 @@ on:
       - 'catalog/**'
       - 'scripts/**'
       - 'tests/real/**'
+      - 'apps/desktop/src-tauri/src/engine.rs'
       - '.github/workflows/real-generation.yml'
   push:
     branches: [main]
@@ -33,7 +34,6 @@ jobs:
       MODELS_DIR: ${{ github.workspace }}/.models
       ENGINE_DIR: ${{ github.workspace }}/.engine
       OUTPUT_DIR: ${{ github.workspace }}/test-output
-      ALLOW_UNPINNED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,6 +76,28 @@ jobs:
         run: npm run test:real
         env:
           SD_SERVER_URL: http://127.0.0.1:7860
+
+      - name: 印出生成圖片（base64，方便在紀錄中檢視）
+        if: success()
+        run: |
+          echo "BEGIN_IMAGE_BASE64"
+          base64 -w 0 test-output/real-generation-seed42.png
+          echo
+          echo "END_IMAGE_BASE64"
+
+      - name: 安裝桌面後端需要的系統套件
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: 桌面後端啟動真實引擎測試（Rust）
+        run: |
+          npm run build:web
+          cd apps/desktop/src-tauri
+          LAP_SD_SERVER="$ENGINE_DIR/sd-server" LAP_MODELS_DIR="$MODELS_DIR" cargo test --locked -- --ignored real_engine
 
       - name: 上傳生成的圖片與紀錄
         if: always()

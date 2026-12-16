@@ -1,14 +1,17 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import { createEngine } from './engine';
+import { Root } from './Root';
+import { isDesktop, loadDesktopBridge, resolveEngine } from './engine';
 import './styles.css';
+
+const search = window.location.search;
+const resolve = async () => resolveEngine(search, isDesktop() ? await loadDesktopBridge() : null);
 
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App engine={createEngine(window.location.search)} />
+      <Root resolve={resolve} search={search} />
     </StrictMode>,
   );
 }

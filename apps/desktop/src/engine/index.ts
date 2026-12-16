@@ -1,5 +1,6 @@
 import type { EngineAdapter, EngineErrorCode } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
+import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
 
 const ERROR_CODES: EngineErrorCode[] = [
   'OUT_OF_MEMORY',
@@ -11,10 +12,8 @@ const ERROR_CODES: EngineErrorCode[] = [
 ];
 
 /**
- * 選擇引擎。目前只有模擬引擎；接上 stable-diffusion.cpp 後，桌面版會改用真實引擎。
- *
- * 網址參數（方便測試）：
- * - ?delay=200        每一步延遲 200 毫秒，模擬 CPU 慢速出圖
+ * 建立模擬引擎。網址參數（方便測試）：
+ * - ?delay=200           每一步延遲 200 毫秒，模擬 CPU 慢速出圖
  * - ?fail=OUT_OF_MEMORY  注入錯誤情境
  */
 export function createEngine(search: string): EngineAdapter {
@@ -26,4 +25,65 @@ export function createEngine(search: string): EngineAdapter {
     failWith: fail && ERROR_CODES.includes(fail) ? fail : undefined,
     failAtStep: Number(q.get('failAt')) || 3,
   });
+}
+
+/** Rust 後端 engine_start 回傳的連線資訊 */
+export interface EngineInfo {
+  baseUrl: string;
+  apiKey: string;
+  backend: 'cpu' | 'vulkan' | 'cuda' | 'metal';
+  modelsDir: string;
+  logFile: string;
+}
+
+export interface DesktopBridge {
+  invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+  fetch: FetchLike;
+}
+
+export type EngineResolution =
+  | { kind: 'ready'; engine: EngineAdapter; modelsDir?: string }
+  | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
+
+export function isDesktop(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+/** 載入 Tauri 的 API（只在桌面版執行時載入） */
+export async function loadDesktopBridge(): Promise<DesktopBridge> {
+  const [{ invoke }, http] = await Promise.all([
+    import('@tauri-apps/api/core'),
+    import('@tauri-apps/plugin-http'),
+  ]);
+  return { invoke, fetch: http.fetch as FetchLike };
+}
+
+/**
+ * 選擇引擎：桌面版啟動 stable-diffusion.cpp；瀏覽器（手機預覽）使用模擬引擎。
+ */
+export async function resolveEngine(
+  search: string,
+  bridge?: DesktopBridge | null,
+): Promise<EngineResolution> {
+  if (!bridge) return { kind: 'ready', engine: createEngine(search) };
+  try {
+    const info = await bridge.invoke<EngineInfo>('engine_start');
+    return {
+      kind: 'ready',
+      engine: new SdCppEngine({
+        baseUrl: info.baseUrl,
+        apiKey: info.apiKey,
+        backend: info.backend,
+        fetch: bridge.fetch,
+      }),
+      modelsDir: info.modelsDir,
+    };
+  } catch (e) {
+    const detail = String(e);
+    return {
+      kind: 'error',
+      reason: detail.includes('ENGINE_NOT_BUNDLED') ? 'not-bundled' : 'start-failed',
+      detail,
+    };
+  }
 }

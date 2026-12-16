@@ -7,6 +7,20 @@ export const zhTW = {
     mock: '模擬引擎（開發預覽，不會真的畫圖）',
     sdcpp: 'stable-diffusion.cpp',
   },
+  startup: {
+    starting: '正在啟動繪圖引擎…',
+    notBundled: '找不到繪圖引擎程式。安裝檔可能不完整，請重新下載安裝。',
+    failed: '繪圖引擎啟動失敗。可能是電腦不支援，或被防毒軟體擋下。',
+    details: '技術細節（回報問題時請附上）',
+    retry: '再試一次',
+    useMock: '改用模擬引擎（不會真的畫圖）',
+  },
+  models: {
+    noneTitle: '還沒有安裝任何模型',
+    noneBody: '請把模型檔（.safetensors 或 .gguf）放到下面這個資料夾裡的 checkpoints 資料夾，然後按「重新整理」。下一版會提供一鍵下載。',
+    refresh: '重新整理',
+    folder: '模型資料夾',
+  },
   form: {
     model: '模型',
     prompt: '提示詞',

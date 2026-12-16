@@ -20,9 +20,11 @@ import { zhTW as t } from './i18n/zh-TW';
 export interface AppProps {
   engine: EngineAdapter;
   history?: HistoryStore;
+  /** 真實引擎的模型資料夾；沒有模型時告訴使用者要放在哪裡 */
+  modelsDir?: string;
 }
 
-export function App({ engine, history: historyStore }: AppProps) {
+export function App({ engine, history: historyStore, modelsDir }: AppProps) {
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -33,15 +35,29 @@ export function App({ engine, history: historyStore }: AppProps) {
   const [results, setResults] = useState<GeneratedImage[]>([]);
   const [history, setHistory] = useState<GeneratedImage[]>(() => store.load());
   const jobRef = useRef<GenerationJob | null>(null);
+  const [loadError, setLoadError] = useState<EngineError | null>(null);
+
+  const refreshModels = async () => {
+    try {
+      const m = await engine.listModels();
+      setModels(m);
+      setParams((p) => (m.some((x) => x.id === p.modelId) ? p : { ...p, modelId: m[0]?.id ?? '' }));
+    } catch (e) {
+      setLoadError(toEngineError(e));
+    }
+  };
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([engine.getCapabilities(), engine.listModels()]).then(([c, m]) => {
-      if (!alive) return;
-      setCaps(c);
-      setModels(m);
-      setParams((p) => (p.modelId ? p : { ...p, modelId: m[0]?.id ?? '' }));
-    });
+    Promise.all([engine.getCapabilities(), engine.listModels()]).then(
+      ([c, m]) => {
+        if (!alive) return;
+        setCaps(c);
+        setModels(m);
+        setParams((p) => (p.modelId ? p : { ...p, modelId: m[0]?.id ?? '' }));
+      },
+      (e: unknown) => alive && setLoadError(toEngineError(e)),
+    );
     return () => {
       alive = false;
       jobRef.current?.cancel();
@@ -85,6 +101,25 @@ export function App({ engine, history: historyStore }: AppProps) {
 
       <main className="layout">
         <section className="panel">
+          {loadError && (
+            <p role="alert" className="error">
+              {t.errors[loadError.code]}
+            </p>
+          )}
+          {caps && models.length === 0 && (
+            <div className="notice">
+              <strong>{t.models.noneTitle}</strong>
+              <p>{t.models.noneBody}</p>
+              {modelsDir && (
+                <p>
+                  {t.models.folder}：<code>{modelsDir}</code>
+                </p>
+              )}
+              <button type="button" className="secondary" onClick={() => void refreshModels()}>
+                {t.models.refresh}
+              </button>
+            </div>
+          )}
           {caps ? (
             <GenerateForm
               caps={caps}
@@ -97,7 +132,7 @@ export function App({ engine, history: historyStore }: AppProps) {
               onCancel={() => jobRef.current?.cancel()}
             />
           ) : (
-            <p>{t.progress.queued}</p>
+            !loadError && <p>{t.progress.queued}</p>
           )}
         </section>
 
@@ -135,4 +170,9 @@ export function App({ engine, history: historyStore }: AppProps) {
       </main>
     </div>
   );
+}
+
+function toEngineError(e: unknown): EngineError {
+  if (e && typeof e === 'object' && 'code' in e) return e as EngineError;
+  return { code: 'ENGINE_UNAVAILABLE', detail: String(e) };
 }

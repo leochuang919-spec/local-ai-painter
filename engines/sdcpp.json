@@ -6,7 +6,7 @@
     "linux-x64-cpu": {
       "match": "-bin-Linux-Ubuntu-[0-9.]+-x86_64\\.zip$",
       "binary": "sd-server",
-      "sha256": null
+      "sha256": "2f084605235aab18d62df206c6edeaa113d7c3029f6643cf6594dae3ec113fc8"
     },
     "win-x64-cpu": {
       "match": "-bin-win-cpu-x64\\.zip$",
