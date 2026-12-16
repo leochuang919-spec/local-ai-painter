@@ -114,6 +114,8 @@ export interface EngineAdapter {
   getCapabilities(): Promise<EngineCapabilities>;
   listModels(): Promise<ModelInfo[]>;
   generate(params: GenerationParams, onProgress?: (p: JobProgress) => void): GenerationJob;
+  /** 重新掃描模型資料夾（新下載模型後呼叫）；不支援的引擎可省略 */
+  refreshModels?(): Promise<void>;
 }
 
 /* ---------- 參數驗證 ---------- */

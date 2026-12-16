@@ -2,14 +2,26 @@ import { useEffect, useState } from 'react';
 import { App } from './App';
 import { createEngine, type EngineResolution } from './engine';
 import { zhTW as t } from './i18n/zh-TW';
+import { Welcome } from './models/Welcome';
+
+const WELCOME_KEY = 'lap.welcomeDone.v1';
 
 /** 啟動畫面：先準備引擎，失敗時顯示原因，並可改用模擬引擎 */
 export function Root({ resolve, search }: { resolve: () => Promise<EngineResolution>; search: string }) {
   const [state, setState] = useState<EngineResolution | null>(null);
+  const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    void resolve().then((r) => alive && setState(r));
+    void resolve().then(async (r) => {
+      if (!alive) return;
+      // 第一次使用且沒有任何模型時，顯示首次啟動引導
+      if (r.kind === 'ready' && r.modelStore && !localStorage.getItem(WELCOME_KEY)) {
+        const list = await r.modelStore.status().catch(() => []);
+        if (alive && !list.some((m) => m.installed)) setWelcome(true);
+      }
+      if (alive) setState(r);
+    });
     return () => {
       alive = false;
     };
@@ -54,5 +66,21 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
     );
   }
 
-  return <App engine={state.engine} modelsDir={state.modelsDir} />;
+  if (welcome && state.modelStore) {
+    const engine = state.engine;
+    return (
+      <Welcome
+        store={state.modelStore}
+        onChanged={() => void engine.refreshModels?.().catch(() => undefined)}
+        onDone={() => {
+          localStorage.setItem(WELCOME_KEY, '1');
+          setWelcome(false);
+        }}
+      />
+    );
+  }
+
+  return (
+    <App engine={state.engine} modelsDir={state.modelsDir} modelStore={state.modelStore} />
+  );
 }

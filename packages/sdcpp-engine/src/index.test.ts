@@ -36,6 +36,7 @@ function fakeServer(opts: {
           { id: 'loras/x.safetensors', name: 'x.safetensors', category: 'loras' },
         ],
       });
+    if (path === '/sdcpp/v1/models/refresh') return json(200, { errors: [] });
     if (path === '/sdcpp/v1/img_gen')
       return opts.submit
         ? json(opts.submit.status, opts.submit.body)
@@ -133,6 +134,12 @@ describe('SdCppEngine', () => {
       ['running', 3, 2],
       ['completed', 4, 2],
     ]);
+  });
+
+  it('asks the server to rescan model files', async () => {
+    const server = fakeServer({});
+    await engine(server.fetch).refreshModels();
+    expect(server.calls.at(-1)).toMatchObject({ method: 'POST', url: 'http://127.0.0.1:9999/sdcpp/v1/models/refresh' });
   });
 
   it('uses the SDXL recipe for SDXL models', async () => {

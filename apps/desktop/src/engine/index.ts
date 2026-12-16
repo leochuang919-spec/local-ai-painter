@@ -1,6 +1,7 @@
 import type { EngineAdapter, EngineErrorCode } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
+import { desktopModelStore, mockModelStore, type ModelStore } from '../models/store';
 
 const ERROR_CODES: EngineErrorCode[] = [
   'OUT_OF_MEMORY',
@@ -38,11 +39,12 @@ export interface EngineInfo {
 
 export interface DesktopBridge {
   invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+  listen<T>(event: string, handler: (e: { payload: T }) => void): Promise<() => void>;
   fetch: FetchLike;
 }
 
 export type EngineResolution =
-  | { kind: 'ready'; engine: EngineAdapter; modelsDir?: string }
+  | { kind: 'ready'; engine: EngineAdapter; modelsDir?: string; modelStore?: ModelStore }
   | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
 
 export function isDesktop(): boolean {
@@ -51,21 +53,30 @@ export function isDesktop(): boolean {
 
 /** 載入 Tauri 的 API（只在桌面版執行時載入） */
 export async function loadDesktopBridge(): Promise<DesktopBridge> {
-  const [{ invoke }, http] = await Promise.all([
+  const [{ invoke }, { listen }, http] = await Promise.all([
     import('@tauri-apps/api/core'),
+    import('@tauri-apps/api/event'),
     import('@tauri-apps/plugin-http'),
   ]);
-  return { invoke, fetch: http.fetch as FetchLike };
+  return { invoke, listen, fetch: http.fetch as FetchLike };
 }
 
 /**
- * 選擇引擎：桌面版啟動 stable-diffusion.cpp；瀏覽器（手機預覽）使用模擬引擎。
+ * 選擇引擎：桌面版啟動 stable-diffusion.cpp；瀏覽器（手機預覽）使用模擬引擎與模擬的模型下載。
  */
 export async function resolveEngine(
   search: string,
   bridge?: DesktopBridge | null,
 ): Promise<EngineResolution> {
-  if (!bridge) return { kind: 'ready', engine: createEngine(search) };
+  if (!bridge) {
+    // 手機預覽：?welcome=1 模擬「還沒有任何模型」的首次啟動
+    const fresh = new URLSearchParams(search).has('welcome');
+    return {
+      kind: 'ready',
+      engine: createEngine(search),
+      modelStore: mockModelStore(fresh ? { installed: [] } : {}),
+    };
+  }
   try {
     const info = await bridge.invoke<EngineInfo>('engine_start');
     return {
@@ -77,6 +88,7 @@ export async function resolveEngine(
         fetch: bridge.fetch,
       }),
       modelsDir: info.modelsDir,
+      modelStore: desktopModelStore(bridge),
     };
   } catch (e) {
     const detail = String(e);

@@ -1,0 +1,23 @@
+import catalogJson from '../../../../catalog/models.json';
+import type { ModelFamily } from '@lap/engine-api';
+
+/** 精選模型清單（與 Rust 後端共用同一個 catalog/models.json） */
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  family: ModelFamily;
+  file: string;
+  sizeBytes: number;
+  license: string;
+  licenseUrl: string;
+  description: string;
+  usageNotice: string;
+  minRamGB: number;
+  recommendedFor: 'cpu' | 'gpu';
+}
+
+export const CATALOG: CatalogEntry[] = catalogJson.models as CatalogEntry[];
+
+export function formatGB(bytes: number): string {
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}

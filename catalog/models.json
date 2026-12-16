@@ -11,7 +11,27 @@
       "sizeBytes": 4265146304,
       "sha256": "6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa",
       "license": "CreativeML OpenRAIL-M",
-      "licenseUrl": "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/main/README.md"
+      "licenseUrl": "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/main/README.md",
+      "description": "經典入門模型，檔案較小，一般電腦（只有 CPU）也能使用。建議尺寸 512×512。",
+      "minRamGB": 8,
+      "recommendedFor": "cpu",
+      "usageNotice": "使用時不得用於違法、傷害他人、散布不實資訊等用途（詳見授權條款的使用限制）。"
+    },
+    {
+      "id": "sdxl",
+      "name": "Stable Diffusion XL 1.0",
+      "family": "sdxl",
+      "category": "checkpoints",
+      "file": "sd_xl_base_1.0.safetensors",
+      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors",
+      "sizeBytes": 6938078334,
+      "sha256": "31e35c80fc4829d14f90153f4c74cd59c90b779f6afe05a74cd6120b893f7e5b",
+      "license": "CreativeML OpenRAIL++-M",
+      "licenseUrl": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md",
+      "description": "畫質明顯較好，但檔案大、需要較多記憶體，建議有 8 GB 以上顯示記憶體的顯示卡。只用 CPU 會非常慢。建議尺寸 1024×1024。",
+      "minRamGB": 16,
+      "recommendedFor": "gpu",
+      "usageNotice": "使用時不得用於違法、傷害他人、散布不實資訊等用途（詳見授權條款的使用限制）。"
     }
   ]
 }
