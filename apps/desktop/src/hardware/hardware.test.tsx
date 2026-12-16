@@ -50,7 +50,7 @@ describe('recommend（依硬體建議設定）', () => {
   it('引擎還不支援顯示卡時，用 CPU 設定並告知之後會支援', () => {
     const r = recommend(mockHardware('gpu'), { gpuEngine: false });
     expect(r).toMatchObject({ tier: 'cpu', useGpu: false });
-    expect(r.notes).toContain('gpuLater');
+    expect(r.notes).toContain('gpuOff');
   });
 
   it('顯示卡太小、或沒有 Vulkan 時不用顯示卡', () => {

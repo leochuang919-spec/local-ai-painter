@@ -28,7 +28,7 @@ describe('resolveEngine', () => {
       logFile: 'x.log',
     });
     const r = await resolveEngine('', bridge(invoke as DesktopBridge['invoke']));
-    expect(invoke).toHaveBeenCalledWith('engine_start');
+    expect(invoke).toHaveBeenCalledWith('engine_start', { mode: 'auto' });
     expect(r).toMatchObject({ kind: 'ready', modelsDir: 'C:\\models' });
     expect(r.kind === 'ready' && r.engine).toBeInstanceOf(SdCppEngine);
   });

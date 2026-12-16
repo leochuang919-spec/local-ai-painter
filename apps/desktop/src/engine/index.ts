@@ -2,7 +2,7 @@ import type { EngineAdapter, EngineErrorCode } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
 import { desktopModelStore, mockModelStore, type ModelStore } from '../models/store';
-import { mockHardware, type HardwareInfo } from '../hardware/recommend';
+import { gpuCapable, mockHardware, type HardwareInfo } from '../hardware/recommend';
 
 const ERROR_CODES: EngineErrorCode[] = [
   'OUT_OF_MEMORY',
@@ -36,6 +36,35 @@ export interface EngineInfo {
   backend: 'cpu' | 'vulkan' | 'cuda' | 'metal';
   modelsDir: string;
   logFile: string;
+  /** 原本想用顯示卡、但失敗改用 CPU 時的原因 */
+  fallbackReason?: string | null;
+}
+
+/** 顯示卡加速模式：auto（有合適顯示卡就用）、gpu（優先用顯示卡）、cpu（只用 CPU） */
+export type GpuMode = 'auto' | 'gpu' | 'cpu';
+const GPU_MODE_KEY = 'lap.gpuMode.v1';
+
+export function loadGpuMode(): GpuMode {
+  try {
+    const v = localStorage.getItem(GPU_MODE_KEY);
+    return v === 'gpu' || v === 'cpu' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveGpuMode(mode: GpuMode): void {
+  try {
+    localStorage.setItem(GPU_MODE_KEY, mode);
+  } catch {
+    // 無法儲存時只影響這次
+  }
+}
+
+export interface ResolveOptions {
+  mode?: GpuMode;
+  /** 先停止引擎再啟動（切換顯示卡／CPU 時） */
+  restart?: boolean;
 }
 
 export interface DesktopBridge {
@@ -54,6 +83,11 @@ export type EngineResolution =
       hardware?: HardwareInfo | null;
       /** 引擎是否使用顯示卡加速 */
       gpuEngine?: boolean;
+      /** 實際使用的運算方式：vulkan、cpu… */
+      backend?: string;
+      gpuMode?: GpuMode;
+      /** 顯示卡版啟動失敗、改用 CPU 的原因 */
+      fallbackReason?: string | null;
     }
   | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
 
@@ -77,21 +111,28 @@ export async function loadDesktopBridge(): Promise<DesktopBridge> {
 export async function resolveEngine(
   search: string,
   bridge?: DesktopBridge | null,
+  opts: ResolveOptions = {},
 ): Promise<EngineResolution> {
+  const mode = opts.mode ?? 'auto';
   if (!bridge) {
     // 手機預覽：?welcome=1 模擬「還沒有任何模型」的首次啟動；?hw=gpu、?hw=low 模擬不同電腦
     const q = new URLSearchParams(search);
+    const hardware = mockHardware(q.get('hw'));
+    // 預覽時模擬「有合適顯示卡就用顯示卡」
+    const gpu = mode === 'cpu' ? false : mode === 'gpu' || gpuCapable(hardware);
     return {
       kind: 'ready',
       engine: createEngine(search),
       modelStore: mockModelStore(q.has('welcome') ? { installed: [] } : {}),
-      hardware: mockHardware(q.get('hw')),
-      gpuEngine: false,
+      hardware,
+      gpuEngine: gpu,
+      backend: gpu ? 'vulkan' : 'cpu',
+      gpuMode: mode,
     };
   }
   try {
     const [info, hardware] = await Promise.all([
-      bridge.invoke<EngineInfo>('engine_start'),
+      bridge.invoke<EngineInfo>(opts.restart ? 'engine_restart' : 'engine_start', { mode }),
       bridge.invoke<HardwareInfo>('hardware_info').catch(() => null),
     ]);
     return {
@@ -106,6 +147,9 @@ export async function resolveEngine(
       modelStore: desktopModelStore(bridge),
       hardware,
       gpuEngine: info.backend !== 'cpu',
+      backend: info.backend,
+      gpuMode: mode,
+      fallbackReason: info.fallbackReason ?? null,
     };
   } catch (e) {
     const detail = String(e);

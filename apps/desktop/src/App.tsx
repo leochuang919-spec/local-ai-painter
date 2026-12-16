@@ -19,7 +19,7 @@ import { format, zhTW as t } from './i18n/zh-TW';
 import { ModelsPage } from './models/ModelsPage';
 import type { ModelStore } from './models/store';
 import { CATALOG } from './models/catalog';
-import { HardwareCard } from './hardware/HardwareCard';
+import { HardwareCard, type GpuControl } from './hardware/HardwareCard';
 import type { HardwareInfo, Recommendation } from './hardware/recommend';
 
 export interface AppProps {
@@ -32,6 +32,8 @@ export interface AppProps {
   /** 偵測到的硬體與建議設定；有建議時，第一次開啟會自動套用尺寸與步數 */
   hardware?: HardwareInfo | null;
   recommendation?: Recommendation;
+  /** 顯示卡加速設定（桌面版與預覽） */
+  gpu?: GpuControl;
 }
 
 /** 從引擎的模型清單中找出推薦的模型（依 catalog 的檔名比對） */
@@ -41,7 +43,7 @@ export function pickModel(models: ModelInfo[], recommendedId?: string): string {
   return (match || models[0])?.id ?? '';
 }
 
-export function App({ engine, history: historyStore, modelsDir, modelStore, hardware, recommendation }: AppProps) {
+export function App({ engine, history: historyStore, modelsDir, modelStore, hardware, recommendation, gpu }: AppProps) {
   const [view, setView] = useState<'draw' | 'models'>('draw');
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
@@ -156,7 +158,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, hard
         <main className="single">
           <section className="panel">
             <h2>{t.models.title}</h2>
-            {recommendation && <HardwareCard hardware={hardware ?? null} rec={recommendation} />}
+            {recommendation && <HardwareCard hardware={hardware ?? null} rec={recommendation} gpu={gpu} />}
             <ModelsPage
               store={modelStore}
               onChanged={() => void afterModelsChanged()}
@@ -174,6 +176,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, hard
               {t.errors[loadError.code]}
             </p>
           )}
+          {gpu?.fallbackReason && <p className="warn small">{t.gpu.fallback}</p>}
           {caps && models.length === 0 && (
             <div className="notice">
               <strong>{t.models.noneTitle}</strong>

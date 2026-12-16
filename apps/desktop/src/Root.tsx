@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { App } from './App';
-import { createEngine, type EngineResolution } from './engine';
+import { createEngine, saveGpuMode, type EngineResolution, type GpuMode, type ResolveOptions } from './engine';
 import { zhTW as t } from './i18n/zh-TW';
 import { Welcome } from './models/Welcome';
 import { recommend } from './hardware/recommend';
@@ -8,7 +8,13 @@ import { recommend } from './hardware/recommend';
 const WELCOME_KEY = 'lap.welcomeDone.v1';
 
 /** 啟動畫面：先準備引擎，失敗時顯示原因，並可改用模擬引擎 */
-export function Root({ resolve, search }: { resolve: () => Promise<EngineResolution>; search: string }) {
+export function Root({
+  resolve,
+  search,
+}: {
+  resolve: (opts?: ResolveOptions) => Promise<EngineResolution>;
+  search: string;
+}) {
   const [state, setState] = useState<EngineResolution | null>(null);
   const [welcome, setWelcome] = useState(false);
 
@@ -68,6 +74,11 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
   }
 
   const hardware = state.hardware ?? null;
+  const switchGpu = (mode: GpuMode) => {
+    saveGpuMode(mode);
+    setState(null);
+    void resolve({ mode, restart: true }).then(setState);
+  };
   const rec = recommend(hardware, { gpuEngine: Boolean(state.gpuEngine) });
 
   if (welcome && state.modelStore) {
@@ -93,6 +104,16 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
       modelStore={state.modelStore}
       hardware={hardware}
       recommendation={rec}
+      gpu={
+        state.gpuMode
+          ? {
+              mode: state.gpuMode,
+              backend: state.backend ?? 'cpu',
+              fallbackReason: state.fallbackReason ?? null,
+              onChange: switchGpu,
+            }
+          : undefined
+      }
     />
   );
 }

@@ -19,7 +19,7 @@ export interface HardwareInfo {
 }
 
 /** 建議的注意事項（文字在 i18n 的 hardware.notes） */
-export type HardwareNote = 'lowRam' | 'veryLowRam' | 'noAvx2' | 'gpuLater' | 'cpuSlow' | 'noVulkan';
+export type HardwareNote = 'lowRam' | 'veryLowRam' | 'noAvx2' | 'gpuOff' | 'cpuSlow' | 'noVulkan';
 
 export interface Recommendation {
   /** gpu-high：可用 SDXL；gpu：顯示卡跑 SD1.5；cpu：一般 CPU；cpu-low：記憶體不足 */
@@ -69,7 +69,7 @@ export function recommend(hw: HardwareInfo | null, opts: { gpuEngine: boolean })
       }
       return { tier: 'gpu', modelId: 'sd15', width: 512, height: 512, steps: 25, useGpu: true, notes };
     }
-    notes.push('gpuLater');
+    notes.push('gpuOff');
   } else if (gpu && !hw.vulkanRuntime) {
     notes.push('noVulkan');
   }

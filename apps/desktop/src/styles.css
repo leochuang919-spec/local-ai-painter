@@ -121,3 +121,4 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .hw-notes { margin: 0; padding-left: 1.2em; }
 .applied { margin: 0 0 8px; }
 .warn { color: #b45309; margin: 0; }
+.gpu-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border-top: 1px dashed var(--border); padding-top: 8px; }
