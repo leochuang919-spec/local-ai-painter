@@ -4,6 +4,7 @@ name: Windows 安裝檔
 # 完成後到 Actions 頁面該次執行的「Artifacts」區下載。
 
 on:
+  pull_request:
   push:
     branches: [main]
     tags: ['v*']
