@@ -12,6 +12,16 @@
       "match": "-bin-win-cpu-x64\\.zip$",
       "binary": "sd-server.exe",
       "sha256": "c9a7932dd6a893b05af6405b4f8636dcb3792c23a13f1c549eb46b7d4762b9a4"
+    },
+    "linux-x64-vulkan": {
+      "match": "-bin-Linux-Ubuntu-[0-9.]+-x86_64-vulkan\\.zip$",
+      "binary": "sd-server",
+      "sha256": null
+    },
+    "win-x64-vulkan": {
+      "match": "-bin-win-vulkan-x64\\.zip$",
+      "binary": "sd-server.exe",
+      "sha256": null
     }
   }
 }
