@@ -11,7 +11,7 @@
     "win-x64-cpu": {
       "match": "-bin-win-cpu-x64\\.zip$",
       "binary": "sd-server.exe",
-      "sha256": null
+      "sha256": "c9a7932dd6a893b05af6405b4f8636dcb3792c23a13f1c549eb46b7d4762b9a4"
     }
   }
 }

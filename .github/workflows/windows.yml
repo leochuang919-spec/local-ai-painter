@@ -29,7 +29,6 @@ jobs:
         run: node scripts/fetch-engine.mjs win-x64-cpu apps/desktop/src-tauri/engines/cpu
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ALLOW_UNPINNED: '1'
       - name: 打包
         run: npx tauri build --config src-tauri/tauri.engines.conf.json
         working-directory: apps/desktop

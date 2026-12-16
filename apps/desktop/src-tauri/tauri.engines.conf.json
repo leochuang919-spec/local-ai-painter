@@ -1,5 +1,4 @@
 {
-  "$comment": "打包安裝檔時使用：把 engines/ 資料夾（stable-diffusion.cpp 執行檔）一起放進安裝檔。",
   "bundle": {
     "resources": {
       "engines/": "engines/"
