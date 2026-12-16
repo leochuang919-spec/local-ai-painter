@@ -112,3 +112,30 @@ describe('顯示卡加速設定', () => {
     expect(within(card).getByText(/目前使用：處理器（CPU）/)).toBeInTheDocument();
   });
 });
+
+describe('畫完圖後確認顯示卡', () => {
+  it('顯示卡版其實沒找到顯示卡時，畫完圖後改顯示 CPU 並提醒', async () => {
+    localStorage.setItem('lap.welcomeDone.v1', '1');
+    const user = userEvent.setup();
+    const checkBackend = vi.fn(async () => ({ backend: 'cpu', fallbackReason: 'vulkan: 沒有找到可用的顯示卡' }));
+    render(
+      <Root
+        search=""
+        resolve={async () => ({
+          kind: 'ready',
+          engine: new MockEngine({ stepDelayMs: 0 }),
+          modelStore: mockModelStore(),
+          hardware: mockHardware('gpu'),
+          gpuEngine: true,
+          backend: 'vulkan',
+          gpuMode: 'auto',
+          checkBackend,
+        })}
+      />,
+    );
+    await user.type(await screen.findByLabelText('提示詞'), '貓');
+    await user.click(screen.getByRole('button', { name: '開始生成' }));
+    expect(await screen.findByText(/顯示卡加速啟動失敗，已自動改用 CPU/)).toBeInTheDocument();
+    expect(checkBackend).toHaveBeenCalled();
+  });
+});

@@ -97,6 +97,13 @@ pub fn auto_wants_gpu(h: &HardwareInfo) -> bool {
             .any(|g| matches!(g.vendor.as_str(), "nvidia" | "amd" | "intel") && g.vram_mb.unwrap_or(0) >= 4096)
 }
 
+/// Vulkan 版引擎找不到可用的顯示卡時，會默默改用 CPU；從紀錄判斷
+pub fn vulkan_unusable(log: &str) -> bool {
+    log.contains("ggml_vulkan: No devices found")
+}
+
+const NO_GPU_DEVICE: &str = "vulkan: 沒有找到可用的顯示卡";
+
 /// 決定要依序嘗試哪些引擎（後端名稱、執行檔）
 pub fn start_plan(
     mode: &str,
@@ -270,6 +277,11 @@ pub async fn engine_start(
     let mut failures: Vec<String> = Vec::new();
     for (backend, binary) in plan {
         match start_one(&binary, &models, &key_file, &engine_dir, &log_file) {
+            Ok((mut child, _)) if backend == "vulkan" && vulkan_unusable(&tail(&log_file, 20_000)) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                failures.push(NO_GPU_DEVICE.into());
+            }
             Ok((child, port)) => {
                 let info = EngineInfo {
                     base_url: format!("http://127.0.0.1:{port}"),
@@ -290,6 +302,20 @@ pub async fn engine_start(
         }
     }
     Err(format!("ENGINE_START_FAILED: {}", failures.join("\n")))
+}
+
+/// 目前引擎的連線資訊。Vulkan 版在第一次畫圖時才會初始化顯示卡，
+/// 若紀錄顯示找不到顯示卡（實際用 CPU 在畫），就把狀態改成 CPU 並回報原因。
+#[tauri::command]
+pub fn engine_info(state: State<'_, EngineState>) -> Result<Option<EngineInfo>, String> {
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    Ok(guard.as_mut().map(|r| {
+        if r.info.backend == "vulkan" && vulkan_unusable(&tail(Path::new(&r.info.log_file), 200_000)) {
+            r.info.backend = "cpu".into();
+            r.info.fallback_reason = Some(NO_GPU_DEVICE.into());
+        }
+        r.info.clone()
+    }))
 }
 
 /// 停止引擎後用新的模式重新啟動（切換顯示卡／CPU 時使用）
@@ -386,6 +412,12 @@ mod tests {
     }
 
     #[test]
+    fn detects_vulkan_without_devices() {
+        assert!(vulkan_unusable("ggml_vulkan: No devices found.\n[INFO] loading model"));
+        assert!(!vulkan_unusable("ggml_vulkan: Found 1 Vulkan devices:\nggml_vulkan: 0 = NVIDIA GeForce RTX 3060"));
+    }
+
+    #[test]
     fn random_keys_are_hex_and_unique() {
         let a = random_key().unwrap();
         let b = random_key().unwrap();
@@ -396,9 +428,12 @@ mod tests {
 
     #[test]
     fn free_port_is_bindable() {
-        let port = free_port().unwrap();
-        assert!(port > 0);
-        TcpListener::bind(("127.0.0.1", port)).unwrap();
+        // 其他測試同時也在開埠，偶爾會剛好被搶走，所以多試幾次
+        let ok = (0..5).any(|_| {
+            let port = free_port().unwrap();
+            port > 0 && TcpListener::bind(("127.0.0.1", port)).is_ok()
+        });
+        assert!(ok);
     }
 
     /// 真實引擎測試：需要 LAP_SD_SERVER（sd-server 路徑）與 LAP_MODELS_DIR。

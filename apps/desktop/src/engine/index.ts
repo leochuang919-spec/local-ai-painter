@@ -88,6 +88,8 @@ export type EngineResolution =
       gpuMode?: GpuMode;
       /** 顯示卡版啟動失敗、改用 CPU 的原因 */
       fallbackReason?: string | null;
+      /** 重新確認引擎實際用的運算方式（顯示卡在第一次畫圖時才初始化） */
+      checkBackend?: () => Promise<{ backend: string; fallbackReason: string | null } | null>;
     }
   | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
 
@@ -150,6 +152,10 @@ export async function resolveEngine(
       backend: info.backend,
       gpuMode: mode,
       fallbackReason: info.fallbackReason ?? null,
+      checkBackend: async () => {
+        const now = await bridge.invoke<EngineInfo | null>('engine_info');
+        return now ? { backend: now.backend, fallbackReason: now.fallbackReason ?? null } : null;
+      },
     };
   } catch (e) {
     const detail = String(e);

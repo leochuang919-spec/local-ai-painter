@@ -9,6 +9,8 @@ export interface GpuControl {
   backend: string;
   fallbackReason: string | null;
   onChange: (mode: GpuMode) => void;
+  /** 畫完圖後重新確認實際用的運算方式 */
+  onGenerated?: () => void;
 }
 
 export function modelName(id: string): string {

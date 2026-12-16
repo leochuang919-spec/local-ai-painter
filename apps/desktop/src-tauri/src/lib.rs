@@ -39,6 +39,7 @@ pub fn run() {
             engine::engine_start,
             engine::engine_stop,
             engine::engine_restart,
+            engine::engine_info,
             engine::engine_paths,
             hardware::hardware_info,
             models::catalog_status,

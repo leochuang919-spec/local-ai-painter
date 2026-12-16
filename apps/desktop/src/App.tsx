@@ -114,6 +114,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, hard
     const result = await job.result;
     jobRef.current = null;
     if (result.error) setError(result.error);
+    if (gpu?.backend === 'vulkan') gpu.onGenerated?.();
     if (result.images.length > 0) {
       setResults(result.images);
       setHistory((prev) => {

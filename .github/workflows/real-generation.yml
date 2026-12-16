@@ -133,8 +133,6 @@ jobs:
 
       - name: 下載繪圖引擎（stable-diffusion.cpp，Linux Vulkan 版）
         run: node scripts/fetch-engine.mjs linux-x64-vulkan "$ENGINE_DIR"
-        env:
-          ALLOW_UNPINNED: '1'
 
       - name: 快取模型
         uses: actions/cache@v4
@@ -153,7 +151,8 @@ jobs:
           echo "SD_API_KEY=$KEY" >> "$GITHUB_ENV"
           mkdir -p "$OUTPUT_DIR"
           cd "$ENGINE_DIR"
-          LD_LIBRARY_PATH="$ENGINE_DIR" nohup ./sd-server --listen-ip 127.0.0.1 --listen-port 7860 \
+          # lavapipe 是「CPU 類型」的 Vulkan 裝置，引擎預設會略過它，所以明確指定第 0 個裝置
+          GGML_VK_VISIBLE_DEVICES=0 LD_LIBRARY_PATH="$ENGINE_DIR" nohup ./sd-server --listen-ip 127.0.0.1 --listen-port 7860 \
             --model-dir "$MODELS_DIR" --api-key-file "$RUNNER_TEMP/api-key" > "$OUTPUT_DIR/sd-server.log" 2>&1 &
           for i in $(seq 1 120); do
             if curl -sf -H "Authorization: Bearer $KEY" http://127.0.0.1:7860/sdcpp/v1/capabilities > /dev/null; then
@@ -172,7 +171,10 @@ jobs:
       - name: 確認真的用了 Vulkan 顯示卡
         run: |
           cat "$OUTPUT_DIR/sd-server.log" | grep -i -E "vulkan|llvmpipe" | head -20
-          grep -q -i "vulkan" "$OUTPUT_DIR/sd-server.log" || { echo "紀錄中沒有 Vulkan，可能沒有用到顯示卡"; exit 1; }
+          if grep -q "ggml_vulkan: No devices found" "$OUTPUT_DIR/sd-server.log"; then
+            echo "引擎沒有找到 Vulkan 裝置，實際上是用 CPU 畫的"; exit 1
+          fi
+          grep -q -i "llvmpipe" "$OUTPUT_DIR/sd-server.log" || { echo "紀錄中沒有 lavapipe 裝置，可能沒有用到 Vulkan"; exit 1; }
 
       - name: 印出生成圖片（base64）
         if: success()

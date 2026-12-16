@@ -74,6 +74,16 @@ export function Root({
   }
 
   const hardware = state.hardware ?? null;
+  const recheck = async () => {
+    const now = await state.checkBackend?.().catch(() => null);
+    if (now && now.backend !== state.backend) {
+      setState((s) =>
+        s && s.kind === 'ready'
+          ? { ...s, backend: now.backend, gpuEngine: now.backend !== 'cpu', fallbackReason: now.fallbackReason }
+          : s,
+      );
+    }
+  };
   const switchGpu = (mode: GpuMode) => {
     saveGpuMode(mode);
     setState(null);
@@ -111,6 +121,7 @@ export function Root({
               backend: state.backend ?? 'cpu',
               fallbackReason: state.fallbackReason ?? null,
               onChange: switchGpu,
+              onGenerated: () => void recheck(),
             }
           : undefined
       }
