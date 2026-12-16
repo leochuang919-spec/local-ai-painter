@@ -1,6 +1,6 @@
 name: Mac 安裝檔
 
-# 在 GitHub 提供的免費 Mac 電腦上打包 Mac 版（.dmg）。
+# 在 GitHub 提供的免費 Mac 電腦上打包 Mac 版（.app 壓縮檔）。
 # - Apple 晶片（M1/M2/M3…）：繪圖引擎使用 Metal 顯示卡加速
 # - Intel Mac：繪圖引擎使用 CPU
 # stable-diffusion.cpp 官方沒有提供所有 Mac 版本的執行檔，所以在這裡用鎖定的版本（engines/sdcpp.json 的 tag）從原始碼編譯。
@@ -92,12 +92,18 @@ jobs:
           cat "$RUNNER_TEMP/sd-server.log"; exit 1
 
       - name: 打包
-        run: npx tauri build --config src-tauri/tauri.macos.conf.json --bundles app,dmg
+        # 不做 .dmg：GitHub 的 Mac 電腦常常在製作 .dmg 時出現「Resource busy」而失敗。
+        # 改成把 .app 用 ditto 壓縮（保留執行權限與簽章），使用者解壓縮後拖到「應用程式」即可。
+        run: |
+          npx tauri build --config src-tauri/tauri.macos.conf.json --bundles app
+          mkdir -p "$RUNNER_TEMP/out"
+          ditto -c -k --keepParent src-tauri/target/release/bundle/macos/LocalAIPainter.app "$RUNNER_TEMP/out/LocalAIPainter-mac-${{ matrix.arch }}.zip"
+          codesign --verify --deep --verbose=2 src-tauri/target/release/bundle/macos/LocalAIPainter.app
         working-directory: apps/desktop
 
       - name: 上傳安裝檔
         uses: actions/upload-artifact@v4
         with:
           name: mac-${{ matrix.arch }}
-          path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          path: ${{ runner.temp }}/out/*.zip
           if-no-files-found: error
