@@ -1,0 +1,17 @@
+{
+  "$comment": "鎖定的 stable-diffusion.cpp 版本。升級時請改 tag 與每個檔案的 sha256，並另開 PR、通過真實出圖測試。",
+  "repo": "leejet/stable-diffusion.cpp",
+  "tag": "master-1248-c48ce01",
+  "assets": {
+    "linux-x64-cpu": {
+      "match": "-bin-Linux-Ubuntu-[0-9.]+-x86_64\\.zip$",
+      "binary": "sd-server",
+      "sha256": "2f084605235aab18d62df206c6edeaa113d7c3029f6643cf6594dae3ec113fc8"
+    },
+    "win-x64-cpu": {
+      "match": "-bin-win-cpu-x64\\.zip$",
+      "binary": "sd-server.exe",
+      "sha256": "c9a7932dd6a893b05af6405b4f8636dcb3792c23a13f1c549eb46b7d4762b9a4"
+    }
+  }
+}

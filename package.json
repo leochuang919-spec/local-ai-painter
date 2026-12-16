@@ -13,14 +13,17 @@
     "build:web": "npm run build -w @lap/desktop",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run test"
+    "check": "npm run typecheck && npm run test",
+    "test:real": "vitest run -c vitest.real.config.ts"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
     "@types/node": "^22.10.0",
+    "@types/pngjs": "^6.0.5",
     "jsdom": "^31.3.0",
+    "pngjs": "^7.0.0",
     "typescript": "~5.9.3",
     "vitest": "^5.1.2"
   }

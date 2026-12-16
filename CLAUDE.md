@@ -10,6 +10,8 @@
 ## 架構（詳見 docs/architecture.md）
 - `packages/engine-api`：引擎介面 `EngineAdapter`、參數驗證。所有引擎都要實作它。
 - `packages/mock-engine`：模擬引擎，不需 GPU 與模型，用於開發與測試。
+- `packages/sdcpp-engine`：真實引擎連接器（sd-server 原生 API `/sdcpp/v1`）。
+- `engines/sdcpp.json`（引擎版本鎖定）、`catalog/models.json`（模型來源、授權、SHA-256）。
 - `apps/desktop`：React + TypeScript 介面（Vite），`src-tauri/` 是 Tauri 2 的 Rust 後端。
 - 真實引擎是 stable-diffusion.cpp 的 `sd-server`，以 Tauri sidecar 方式啟動，介面只透過 EngineAdapter 呼叫。
 
@@ -19,6 +21,7 @@
 - `npm run dev:mock`：在瀏覽器以模擬引擎開啟介面（`?delay=200`、`?fail=OUT_OF_MEMORY` 可測試慢速與錯誤）
 - `npm run build:web`：建置網頁
 - `cd apps/desktop/src-tauri && cargo test`：Rust 測試（需先 `npm run build:web`）
+- `npm run test:real`：真實出圖測試，需要啟動中的 sd-server（見 `.github/workflows/real-generation.yml`；雲端開發環境無法下載模型，交給 GitHub Actions）
 
 ## 規則
 - 一個 PR 只做一件事；沒有測試的功能不合併。
