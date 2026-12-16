@@ -11,7 +11,7 @@
 - `packages/engine-api`：引擎介面 `EngineAdapter`、參數驗證。所有引擎都要實作它。
 - `packages/mock-engine`：模擬引擎，不需 GPU 與模型，用於開發與測試。
 - `packages/sdcpp-engine`：真實引擎連接器（sd-server 原生 API `/sdcpp/v1`）。
-- `engines/sdcpp.json`（引擎版本鎖定）、`catalog/models.json`（模型來源、授權、SHA-256）。
+- `engines/sdcpp.json`（引擎版本鎖定）、`catalog/models.json`（模型來源、授權、大小、SHA-256；Rust 與介面共用，修改後由 verify-catalog 工作流程實際下載核對）。
 - `apps/desktop`：React + TypeScript 介面（Vite），`src-tauri/` 是 Tauri 2 的 Rust 後端。
 - 真實引擎是 stable-diffusion.cpp 的 `sd-server`，以 Tauri sidecar 方式啟動，介面只透過 EngineAdapter 呼叫。
 

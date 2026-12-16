@@ -180,6 +180,10 @@ export class SdCppEngine implements EngineAdapter {
     };
   }
 
+  async refreshModels(): Promise<void> {
+    await this.request('POST', '/sdcpp/v1/models/refresh');
+  }
+
   async listModels(): Promise<ModelInfo[]> {
     const r = await this.request<{ files?: ServerModelFile[] }>('GET', '/sdcpp/v1/model-files');
     const models = (r.files ?? [])

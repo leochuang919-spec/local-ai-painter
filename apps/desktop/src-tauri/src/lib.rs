@@ -1,9 +1,11 @@
 //! 桌面程式的 Rust 後端。
 //!
 //! - 引擎管理（engine.rs）：啟動、監控、停止 stable-diffusion.cpp 的 sd-server
-//! - 之後加入：模型下載（續傳、SHA-256 驗證）、硬體偵測（CPU、記憶體、GPU、VRAM）
+//! - 模型管理（models.rs）：精選模型下載（續傳、SHA-256 驗證）、刪除
+//! - 之後加入：硬體偵測（CPU、記憶體、GPU、VRAM）
 
 mod engine;
+mod models;
 
 use serde::Serialize;
 use tauri::{Manager, RunEvent};
@@ -30,11 +32,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
         .manage(engine::EngineState::default())
+        .manage(models::Downloads::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
             engine::engine_start,
             engine::engine_stop,
-            engine::engine_paths
+            engine::engine_paths,
+            models::catalog_status,
+            models::model_download,
+            models::model_cancel,
+            models::model_delete
         ])
         .build(tauri::generate_context!())
         .expect("啟動桌面程式失敗")

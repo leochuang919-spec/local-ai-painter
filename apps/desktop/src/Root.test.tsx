@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { EngineAdapter } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
@@ -9,8 +9,9 @@ import { Root } from './Root';
 import { App } from './App';
 import { memoryHistory } from './history';
 import { resolveEngine, type DesktopBridge } from './engine';
+import { mockModelStore } from './models/store';
 
-const bridge = (invoke: DesktopBridge['invoke']): DesktopBridge => ({ invoke, fetch: vi.fn() });
+const bridge = (invoke: DesktopBridge['invoke']): DesktopBridge => ({ invoke, fetch: vi.fn(), listen: vi.fn().mockResolvedValue(() => {}) });
 
 describe('resolveEngine', () => {
   it('uses the mock engine in the browser', async () => {
@@ -89,5 +90,64 @@ describe('App with no models', () => {
     };
     render(<App engine={engine} history={memoryHistory()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('繪圖引擎尚未啟動');
+  });
+});
+
+describe('首次啟動引導', () => {
+  it('第一次使用且沒有模型時顯示引導，略過後記住不再顯示', async () => {
+    localStorage.clear();
+    const user = userEvent.setup();
+    const resolve = async () => ({
+      kind: 'ready' as const,
+      engine: new MockEngine({ stepDelayMs: 0 }),
+      modelStore: mockModelStore({ installed: [] }),
+    });
+    const { unmount } = render(<Root search="" resolve={resolve} />);
+    expect(await screen.findByRole('heading', { name: '歡迎使用本機 AI 繪圖' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '先略過' }));
+    expect(await screen.findByRole('button', { name: '開始生成' })).toBeInTheDocument();
+    unmount();
+
+    render(<Root search="" resolve={resolve} />);
+    expect(await screen.findByRole('button', { name: '開始生成' })).toBeInTheDocument();
+    expect(screen.queryByText('歡迎使用本機 AI 繪圖')).not.toBeInTheDocument();
+  });
+
+  it('已經有模型時不顯示引導', async () => {
+    localStorage.clear();
+    render(
+      <Root
+        search=""
+        resolve={async () => ({
+          kind: 'ready',
+          engine: new MockEngine({ stepDelayMs: 0 }),
+          modelStore: mockModelStore({ installed: ['sd15'] }),
+        })}
+      />,
+    );
+    expect(await screen.findByRole('button', { name: '開始生成' })).toBeInTheDocument();
+    expect(screen.queryByText('歡迎使用本機 AI 繪圖')).not.toBeInTheDocument();
+  });
+});
+
+describe('App 模型頁', () => {
+  it('從主選單切到模型頁，下載完成後通知引擎重新掃描', async () => {
+    const user = userEvent.setup();
+    const engine = new MockEngine({ stepDelayMs: 0 });
+    const refresh = vi.fn(async () => {});
+    Object.assign(engine, { refreshModels: refresh });
+    render(
+      <App engine={engine} history={memoryHistory()} modelStore={mockModelStore({ installed: [], durationMs: 40 })} />,
+    );
+    await user.click(screen.getByRole('button', { name: '模型' }));
+    expect(screen.getByRole('button', { name: '模型' })).toHaveAttribute('aria-current', 'page');
+    const card = await screen.findByRole('listitem', { name: /Stable Diffusion 1\.5/ });
+    await user.click(within(card).getByRole('button', { name: '下載' }));
+    await user.click(within(card).getByRole('checkbox'));
+    await user.click(within(card).getByRole('button', { name: '開始下載' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+
+    await user.click(screen.getByRole('button', { name: '繪圖' }));
+    expect(screen.getByRole('button', { name: '開始生成' })).toBeVisible();
   });
 });

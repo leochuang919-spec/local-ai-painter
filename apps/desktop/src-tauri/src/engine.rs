@@ -156,7 +156,7 @@ pub fn spawn_server(
     cmd.spawn()
 }
 
-fn data_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
+pub(crate) fn data_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let models = data.join("models");
     for sub in ["checkpoints", "loras", "vae"] {

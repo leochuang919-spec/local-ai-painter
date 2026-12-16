@@ -16,15 +16,20 @@ import { ProgressBar } from './components/ProgressBar';
 import { ImageGrid } from './components/ImageGrid';
 import { localHistory, type HistoryStore } from './history';
 import { zhTW as t } from './i18n/zh-TW';
+import { ModelsPage } from './models/ModelsPage';
+import type { ModelStore } from './models/store';
 
 export interface AppProps {
   engine: EngineAdapter;
   history?: HistoryStore;
   /** 真實引擎的模型資料夾；沒有模型時告訴使用者要放在哪裡 */
   modelsDir?: string;
+  /** 模型下載與管理；沒有時不顯示「模型」頁 */
+  modelStore?: ModelStore;
 }
 
-export function App({ engine, history: historyStore, modelsDir }: AppProps) {
+export function App({ engine, history: historyStore, modelsDir, modelStore }: AppProps) {
+  const [view, setView] = useState<'draw' | 'models'>('draw');
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -64,6 +69,15 @@ export function App({ engine, history: historyStore, modelsDir }: AppProps) {
     };
   }, [engine]);
 
+  const afterModelsChanged = async () => {
+    try {
+      await engine.refreshModels?.();
+    } catch {
+      // 重新掃描失敗時仍嘗試讀取清單
+    }
+    await refreshModels();
+  };
+
   const issues = useMemo(() => (caps ? validateParams(params, caps) : []), [params, caps]);
   const running = progress?.status === 'queued' || progress?.status === 'running';
 
@@ -97,9 +111,36 @@ export function App({ engine, history: historyStore, modelsDir }: AppProps) {
       <header className="app-header">
         <h1>{t.appTitle}</h1>
         <span className={`badge badge-${engine.kind}`}>{t.engineBadge[engine.kind]}</span>
+        {modelStore && (
+          <nav className="tabs" aria-label={t.nav.label}>
+            <button
+              type="button"
+              aria-current={view === 'draw' ? 'page' : undefined}
+              onClick={() => setView('draw')}
+            >
+              {t.nav.draw}
+            </button>
+            <button
+              type="button"
+              aria-current={view === 'models' ? 'page' : undefined}
+              onClick={() => setView('models')}
+            >
+              {t.nav.models}
+            </button>
+          </nav>
+        )}
       </header>
 
-      <main className="layout">
+      {view === 'models' && modelStore && (
+        <main className="single">
+          <section className="panel">
+            <h2>{t.models.title}</h2>
+            <ModelsPage store={modelStore} onChanged={() => void afterModelsChanged()} />
+          </section>
+        </main>
+      )}
+
+      <main className="layout" hidden={view !== 'draw'}>
         <section className="panel">
           {loadError && (
             <p role="alert" className="error">
@@ -115,9 +156,16 @@ export function App({ engine, history: historyStore, modelsDir }: AppProps) {
                   {t.models.folder}：<code>{modelsDir}</code>
                 </p>
               )}
-              <button type="button" className="secondary" onClick={() => void refreshModels()}>
-                {t.models.refresh}
-              </button>
+              <div className="row">
+                {modelStore && (
+                  <button type="button" className="primary" onClick={() => setView('models')}>
+                    {t.models.goDownload}
+                  </button>
+                )}
+                <button type="button" className="secondary" onClick={() => void refreshModels()}>
+                  {t.models.refresh}
+                </button>
+              </div>
             </div>
           )}
           {caps ? (
