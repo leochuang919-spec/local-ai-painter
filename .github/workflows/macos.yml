@@ -1,0 +1,92 @@
+name: Mac 安裝檔
+
+# 在 GitHub 提供的免費 Mac 電腦上打包 Mac 版（.dmg）。
+# - Apple 晶片（M1/M2/M3…）：繪圖引擎使用 Metal 顯示卡加速
+# - Intel Mac：繪圖引擎使用 CPU
+# stable-diffusion.cpp 官方沒有提供所有 Mac 版本的執行檔，所以在這裡用鎖定的版本（engines/sdcpp.json 的 tag）從原始碼編譯。
+# 沒有付費的 Apple 開發者簽章，第一次打開需要按右鍵「打開」（見 docs/mac.md）。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: apple-silicon
+            metal: 'ON'
+          - runner: macos-15-intel
+            arch: intel
+            metal: 'OFF'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: npm ci
+
+      - name: 編譯繪圖引擎（stable-diffusion.cpp，鎖定版本）
+        run: |
+          TAG=$(node -p "require('./engines/sdcpp.json').tag")
+          REPO=$(node -p "require('./engines/sdcpp.json').repo")
+          git clone --depth 1 --branch "$TAG" --recurse-submodules --shallow-submodules "https://github.com/$REPO.git" "$RUNNER_TEMP/sdcpp"
+          cd "$RUNNER_TEMP/sdcpp"
+          echo "引擎版本 $TAG（commit $(git rev-parse HEAD)）"
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DSD_METAL=${{ matrix.metal }} -DGGML_NATIVE=OFF
+          cmake --build build --config Release -j 4 --target sd-server
+          BIN=$(find build -type f -name sd-server -perm -u+x | head -1)
+          test -n "$BIN" || { echo "找不到 sd-server"; find build -maxdepth 3 -type f -perm -u+x; exit 1; }
+          DEST="$GITHUB_WORKSPACE/apps/desktop/src-tauri/engines/cpu"
+          mkdir -p "$DEST"
+          cp "$BIN" "$DEST/sd-server"
+          codesign --force -s - "$DEST/sd-server"
+          otool -L "$DEST/sd-server"
+          "$DEST/sd-server" --help | head -5 || true
+
+      - name: 確認引擎能啟動並要求 API 金鑰
+        run: |
+          ENGINE="$GITHUB_WORKSPACE/apps/desktop/src-tauri/engines/cpu/sd-server"
+          mkdir -p "$RUNNER_TEMP/models/checkpoints"
+          echo "testkey" > "$RUNNER_TEMP/api-key"
+          "$ENGINE" --listen-ip 127.0.0.1 --listen-port 7860 --model-dir "$RUNNER_TEMP/models" \
+            --api-key-file "$RUNNER_TEMP/api-key" > "$RUNNER_TEMP/sd-server.log" 2>&1 &
+          PID=$!
+          for i in $(seq 1 60); do
+            if curl -sf -H "Authorization: Bearer testkey" http://127.0.0.1:7860/sdcpp/v1/capabilities; then
+              echo; echo "引擎已啟動"
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7860/sdcpp/v1/capabilities)
+              test "$CODE" = "401" || { echo "沒有金鑰應該被拒絕，實際 $CODE"; exit 1; }
+              kill $PID; exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/sd-server.log"; exit 1
+
+      - name: 打包
+        run: npx tauri build --config src-tauri/tauri.macos.conf.json --bundles app,dmg
+        working-directory: apps/desktop
+
+      - name: 上傳安裝檔
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error

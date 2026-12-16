@@ -1,0 +1,11 @@
+{
+  "bundle": {
+    "resources": {
+      "engines/": "engines/"
+    },
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "12.0"
+    }
+  }
+}
