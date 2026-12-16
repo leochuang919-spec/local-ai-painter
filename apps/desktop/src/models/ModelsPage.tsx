@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { format, zhTW as t } from '../i18n/zh-TW';
 import { CATALOG, formatGB, type CatalogEntry } from './catalog';
+import { formatRam } from '../hardware/recommend';
 import { downloadErrorCode, type DownloadProgress, type ModelStatus, type ModelStore } from './store';
 
 interface Props {
   store: ModelStore;
   /** 模型安裝或刪除後呼叫（讓引擎重新掃描模型） */
   onChanged?: () => void;
+  /** 依硬體推薦的模型 */
+  recommendedId?: string;
+  /** 電腦的記憶體（MB），用來提醒記憶體可能不夠 */
+  totalRamMb?: number;
 }
 
 export function errorText(code: string): string {
@@ -14,7 +19,7 @@ export function errorText(code: string): string {
   return t.models.errors[key] ?? t.models.errors.UNKNOWN!;
 }
 
-export function ModelsPage({ store, onChanged }: Props) {
+export function ModelsPage({ store, onChanged, recommendedId, totalRamMb }: Props) {
   const [status, setStatus] = useState<Record<string, ModelStatus>>({});
   const [progress, setProgress] = useState<Record<string, DownloadProgress>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -68,9 +73,19 @@ export function ModelsPage({ store, onChanged }: Props) {
             <li key={m.id} className="model-card" aria-label={m.name}>
               <div className="row-between">
                 <strong>{m.name}</strong>
-                <span className={`badge ${m.recommendedFor === 'cpu' ? 'badge-ok' : ''}`}>
-                  {m.recommendedFor === 'cpu' ? t.models.recommendedCpu : t.models.recommendedGpu}
-                </span>
+                {recommendedId ? (
+                  m.id === recommendedId ? (
+                    <span className="badge badge-ok">{t.hardware.recommendedForYou}</span>
+                  ) : (
+                    <span className="badge">
+                      {m.recommendedFor === 'cpu' ? t.models.recommendedCpu : t.models.recommendedGpu}
+                    </span>
+                  )
+                ) : (
+                  <span className={`badge ${m.recommendedFor === 'cpu' ? 'badge-ok' : ''}`}>
+                    {m.recommendedFor === 'cpu' ? t.models.recommendedCpu : t.models.recommendedGpu}
+                  </span>
+                )}
               </div>
               <p>{m.description}</p>
               <p className="muted small meta">
@@ -83,6 +98,12 @@ export function ModelsPage({ store, onChanged }: Props) {
                   </a>
                 </span>
               </p>
+
+              {totalRamMb !== undefined && totalRamMb > 0 && totalRamMb < m.minRamGB * 1024 && (
+                <p className="warn small">
+                  {format(t.hardware.notEnoughRam, { have: formatRam(totalRamMb), need: m.minRamGB })}
+                </p>
+              )}
 
               {err && (
                 <p role="alert" className="error">

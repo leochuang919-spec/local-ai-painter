@@ -32,6 +32,9 @@ jobs:
       - name: 打包
         run: npx tauri build --config src-tauri/tauri.engines.conf.json
         working-directory: apps/desktop
+      - name: 硬體偵測測試（Windows）
+        run: cargo test --release hardware -- --nocapture
+        working-directory: apps/desktop/src-tauri
       - name: 上傳安裝檔
         uses: actions/upload-artifact@v4
         with:

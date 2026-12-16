@@ -5,7 +5,7 @@ React 介面 ──呼叫──▶ EngineAdapter（packages/engine-api）
                         ├─ MockEngine（開發與測試，不需 GPU）
                         ├─ SdCppEngine（packages/sdcpp-engine：stable-diffusion.cpp 的 sd-server，目前為 CPU 版）
                         └─ 未來引擎外掛（ONNX、ComfyUI 連線…）
-Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下載與管理（models.rs）；之後加入硬體偵測、歷史紀錄
+Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下載與管理（models.rs）、硬體偵測（hardware.rs）；之後加入歷史紀錄
 ```
 
 ## 原則
@@ -35,3 +35,9 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
 - 使用者必須先勾選同意模型授權條款才能下載。
 - `.github/workflows/verify-catalog.yml`：修改清單時與每週一次，實際下載每個模型核對大小與 SHA-256。
 - M3：v0.1 發行。
+
+## 硬體偵測（hardware.rs）與建議設定（apps/desktop/src/hardware/recommend.ts）
+- Rust 偵測：處理器名稱與核心數、記憶體、AVX2、顯示卡與顯示記憶體（nvidia-smi；Windows 讀登錄檔；Linux 讀 /sys/class/drm）、是否裝有 Vulkan。
+- 偵測失敗不會報錯，介面改用一般電腦的建議設定。硬體資訊不會上傳。
+- `recommend()` 依硬體選模型、尺寸、步數；引擎不支援顯示卡時一律用 CPU 建議。
+- 手機預覽可用 `?hw=gpu`、`?hw=low` 模擬不同電腦。Windows 上的偵測指令由 Windows 工作流程實際執行測試。

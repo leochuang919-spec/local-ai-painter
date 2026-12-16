@@ -3,6 +3,7 @@ import { App } from './App';
 import { createEngine, type EngineResolution } from './engine';
 import { zhTW as t } from './i18n/zh-TW';
 import { Welcome } from './models/Welcome';
+import { recommend } from './hardware/recommend';
 
 const WELCOME_KEY = 'lap.welcomeDone.v1';
 
@@ -66,11 +67,16 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
     );
   }
 
+  const hardware = state.hardware ?? null;
+  const rec = recommend(hardware, { gpuEngine: Boolean(state.gpuEngine) });
+
   if (welcome && state.modelStore) {
     const engine = state.engine;
     return (
       <Welcome
         store={state.modelStore}
+        hardware={hardware}
+        recommendation={rec}
         onChanged={() => void engine.refreshModels?.().catch(() => undefined)}
         onDone={() => {
           localStorage.setItem(WELCOME_KEY, '1');
@@ -81,6 +87,12 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
   }
 
   return (
-    <App engine={state.engine} modelsDir={state.modelsDir} modelStore={state.modelStore} />
+    <App
+      engine={state.engine}
+      modelsDir={state.modelsDir}
+      modelStore={state.modelStore}
+      hardware={hardware}
+      recommendation={rec}
+    />
   );
 }
