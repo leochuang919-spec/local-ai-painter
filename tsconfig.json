@@ -15,5 +15,5 @@
     "allowImportingTsExtensions": false,
     "types": ["node", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["packages/*/src", "apps/desktop/src", "apps/desktop/vite.config.ts", "vitest.config.ts", "vitest.setup.ts"]
+  "include": ["packages/*/src", "tests", "vitest.real.config.ts", "apps/desktop/src", "apps/desktop/vite.config.ts", "vitest.config.ts", "vitest.setup.ts"]
 }

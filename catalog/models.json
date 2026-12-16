@@ -1,0 +1,17 @@
+{
+  "$comment": "精選模型清單。只收錄授權允許使用與散布、來源可靠的模型；每個檔案都要記錄 SHA-256。",
+  "models": [
+    {
+      "id": "sd15",
+      "name": "Stable Diffusion 1.5",
+      "family": "sd1",
+      "category": "checkpoints",
+      "file": "v1-5-pruned-emaonly.safetensors",
+      "url": "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors",
+      "sizeBytes": 4265146304,
+      "sha256": "6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa",
+      "license": "CreativeML OpenRAIL-M",
+      "licenseUrl": "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/main/README.md"
+    }
+  ]
+}

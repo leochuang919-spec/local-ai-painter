@@ -1,0 +1,85 @@
+name: 真實出圖測試（CPU）
+
+# 在 GitHub 提供的免費電腦上，下載鎖定版本的 stable-diffusion.cpp 與 SD 1.5 模型，
+# 用 CPU 真的畫一張 256×256 的圖，確認軟體不是「只有外觀」。
+# 生成的圖片會上傳到該次執行的 Artifacts（real-generation-output）。
+
+on:
+  pull_request:
+    paths:
+      - 'packages/engine-api/**'
+      - 'packages/sdcpp-engine/**'
+      - 'engines/**'
+      - 'catalog/**'
+      - 'scripts/**'
+      - 'tests/real/**'
+      - '.github/workflows/real-generation.yml'
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 18 * * *' # 每天台灣時間凌晨 2 點
+  workflow_dispatch:
+
+concurrency:
+  group: real-generation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MODELS_DIR: ${{ github.workspace }}/.models
+      ENGINE_DIR: ${{ github.workspace }}/.engine
+      OUTPUT_DIR: ${{ github.workspace }}/test-output
+      ALLOW_UNPINNED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: 下載繪圖引擎（stable-diffusion.cpp，Linux CPU 版）
+        run: node scripts/fetch-engine.mjs linux-x64-cpu "$ENGINE_DIR"
+
+      - name: 快取模型
+        uses: actions/cache@v4
+        with:
+          path: .models
+          key: model-sd15-${{ hashFiles('catalog/models.json') }}
+
+      - name: 下載 SD 1.5 模型並驗證
+        run: node scripts/fetch-model.mjs sd15 "$MODELS_DIR"
+
+      - name: 啟動 sd-server
+        run: |
+          KEY=$(openssl rand -hex 16)
+          echo "::add-mask::$KEY"
+          echo "$KEY" > "$RUNNER_TEMP/api-key"
+          echo "SD_API_KEY=$KEY" >> "$GITHUB_ENV"
+          mkdir -p "$OUTPUT_DIR"
+          cd "$ENGINE_DIR"
+          LD_LIBRARY_PATH="$ENGINE_DIR" nohup ./sd-server --listen-ip 127.0.0.1 --listen-port 7860 \
+            --model-dir "$MODELS_DIR" --api-key-file "$RUNNER_TEMP/api-key" > "$OUTPUT_DIR/sd-server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -H "Authorization: Bearer $KEY" http://127.0.0.1:7860/sdcpp/v1/capabilities > /dev/null; then
+              echo "sd-server 已啟動"; exit 0
+            fi
+            sleep 1
+          done
+          echo "sd-server 啟動失敗"; cat "$OUTPUT_DIR/sd-server.log"; exit 1
+
+      - name: 真實出圖
+        run: npm run test:real
+        env:
+          SD_SERVER_URL: http://127.0.0.1:7860
+
+      - name: 上傳生成的圖片與紀錄
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-generation-output
+          path: test-output/
