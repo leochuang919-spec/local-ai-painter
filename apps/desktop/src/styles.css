@@ -108,7 +108,8 @@ code, .log { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; 
 .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; }
 .check input { width: auto; margin-top: 4px; }
 .welcome { max-width: 760px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 12px; }
-.welcome ul { margin: 0; padding-left: 1.2em; }
+.welcome > ul { margin: 0; padding-left: 1.2em; }
 .tip { background: color-mix(in srgb, var(--accent) 10%, transparent); padding: 8px 12px; border-radius: 8px; margin: 0; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 .row { flex-wrap: wrap; align-items: center; }
+.meta { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }

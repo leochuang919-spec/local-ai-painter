@@ -73,12 +73,15 @@ export function ModelsPage({ store, onChanged }: Props) {
                 </span>
               </div>
               <p>{m.description}</p>
-              <p className="muted small">
-                {format(t.models.size, { size: formatGB(m.sizeBytes) })}　
-                {format(t.models.minRam, { gb: m.minRamGB })}　{t.models.license}
-                <a href={m.licenseUrl} target="_blank" rel="noreferrer">
-                  {m.license}
-                </a>
+              <p className="muted small meta">
+                <span>{format(t.models.size, { size: formatGB(m.sizeBytes) })}</span>
+                <span>{format(t.models.minRam, { gb: m.minRamGB })}</span>
+                <span>
+                  {t.models.license}
+                  <a href={m.licenseUrl} target="_blank" rel="noreferrer">
+                    {m.license}
+                  </a>
+                </span>
               </p>
 
               {err && (
