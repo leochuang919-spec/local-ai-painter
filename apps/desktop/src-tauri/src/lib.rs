@@ -2,9 +2,10 @@
 //!
 //! - 引擎管理（engine.rs）：啟動、監控、停止 stable-diffusion.cpp 的 sd-server
 //! - 模型管理（models.rs）：精選模型下載（續傳、SHA-256 驗證）、刪除
-//! - 之後加入：硬體偵測（CPU、記憶體、GPU、VRAM）
+//! - 硬體偵測（hardware.rs）：CPU、記憶體、顯示卡與顯示記憶體
 
 mod engine;
+mod hardware;
 mod models;
 
 use serde::Serialize;
@@ -38,6 +39,7 @@ pub fn run() {
             engine::engine_start,
             engine::engine_stop,
             engine::engine_paths,
+            hardware::hardware_info,
             models::catalog_status,
             models::model_download,
             models::model_cancel,

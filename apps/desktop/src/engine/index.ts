@@ -2,6 +2,7 @@ import type { EngineAdapter, EngineErrorCode } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
 import { desktopModelStore, mockModelStore, type ModelStore } from '../models/store';
+import { mockHardware, type HardwareInfo } from '../hardware/recommend';
 
 const ERROR_CODES: EngineErrorCode[] = [
   'OUT_OF_MEMORY',
@@ -44,7 +45,16 @@ export interface DesktopBridge {
 }
 
 export type EngineResolution =
-  | { kind: 'ready'; engine: EngineAdapter; modelsDir?: string; modelStore?: ModelStore }
+  | {
+      kind: 'ready';
+      engine: EngineAdapter;
+      modelsDir?: string;
+      modelStore?: ModelStore;
+      /** 偵測到的硬體；偵測失敗時為 null */
+      hardware?: HardwareInfo | null;
+      /** 引擎是否使用顯示卡加速 */
+      gpuEngine?: boolean;
+    }
   | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
 
 export function isDesktop(): boolean {
@@ -69,16 +79,21 @@ export async function resolveEngine(
   bridge?: DesktopBridge | null,
 ): Promise<EngineResolution> {
   if (!bridge) {
-    // 手機預覽：?welcome=1 模擬「還沒有任何模型」的首次啟動
-    const fresh = new URLSearchParams(search).has('welcome');
+    // 手機預覽：?welcome=1 模擬「還沒有任何模型」的首次啟動；?hw=gpu、?hw=low 模擬不同電腦
+    const q = new URLSearchParams(search);
     return {
       kind: 'ready',
       engine: createEngine(search),
-      modelStore: mockModelStore(fresh ? { installed: [] } : {}),
+      modelStore: mockModelStore(q.has('welcome') ? { installed: [] } : {}),
+      hardware: mockHardware(q.get('hw')),
+      gpuEngine: false,
     };
   }
   try {
-    const info = await bridge.invoke<EngineInfo>('engine_start');
+    const [info, hardware] = await Promise.all([
+      bridge.invoke<EngineInfo>('engine_start'),
+      bridge.invoke<HardwareInfo>('hardware_info').catch(() => null),
+    ]);
     return {
       kind: 'ready',
       engine: new SdCppEngine({
@@ -89,6 +104,8 @@ export async function resolveEngine(
       }),
       modelsDir: info.modelsDir,
       modelStore: desktopModelStore(bridge),
+      hardware,
+      gpuEngine: info.backend !== 'cpu',
     };
   } catch (e) {
     const detail = String(e);

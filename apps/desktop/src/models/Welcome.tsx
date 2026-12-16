@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { zhTW as t } from '../i18n/zh-TW';
+import { format, zhTW as t } from '../i18n/zh-TW';
 import { ModelsPage } from './ModelsPage';
 import type { ModelStore } from './store';
+import { HardwareCard, modelName } from '../hardware/HardwareCard';
+import type { HardwareInfo, Recommendation } from '../hardware/recommend';
 
 interface Props {
   store: ModelStore;
   onChanged?: () => void;
   onDone: () => void;
+  hardware?: HardwareInfo | null;
+  recommendation?: Recommendation;
 }
 
 /** 首次啟動引導：說明軟體 → 下載第一個模型 → 開始畫圖 */
-export function Welcome({ store, onChanged, onDone }: Props) {
+export function Welcome({ store, onChanged, onDone, hardware, recommendation }: Props) {
   const [hasModel, setHasModel] = useState(false);
 
   const check = useCallback(async () => {
@@ -29,9 +33,14 @@ export function Welcome({ store, onChanged, onDone }: Props) {
           <li key={p}>{p}</li>
         ))}
       </ul>
-      <p className="tip">{t.welcome.tip}</p>
+      {recommendation && <HardwareCard hardware={hardware ?? null} rec={recommendation} />}
+      <p className="tip">
+        {recommendation ? format(t.welcome.tipFor, { model: modelName(recommendation.modelId) }) : t.welcome.tip}
+      </p>
       <ModelsPage
         store={store}
+        recommendedId={recommendation?.modelId}
+        totalRamMb={hardware?.totalRamMb}
         onChanged={() => {
           onChanged?.();
           void check();

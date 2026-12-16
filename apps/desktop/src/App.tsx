@@ -15,9 +15,12 @@ import { GenerateForm } from './components/GenerateForm';
 import { ProgressBar } from './components/ProgressBar';
 import { ImageGrid } from './components/ImageGrid';
 import { localHistory, type HistoryStore } from './history';
-import { zhTW as t } from './i18n/zh-TW';
+import { format, zhTW as t } from './i18n/zh-TW';
 import { ModelsPage } from './models/ModelsPage';
 import type { ModelStore } from './models/store';
+import { CATALOG } from './models/catalog';
+import { HardwareCard } from './hardware/HardwareCard';
+import type { HardwareInfo, Recommendation } from './hardware/recommend';
 
 export interface AppProps {
   engine: EngineAdapter;
@@ -26,14 +29,30 @@ export interface AppProps {
   modelsDir?: string;
   /** 模型下載與管理；沒有時不顯示「模型」頁 */
   modelStore?: ModelStore;
+  /** 偵測到的硬體與建議設定；有建議時，第一次開啟會自動套用尺寸與步數 */
+  hardware?: HardwareInfo | null;
+  recommendation?: Recommendation;
 }
 
-export function App({ engine, history: historyStore, modelsDir, modelStore }: AppProps) {
+/** 從引擎的模型清單中找出推薦的模型（依 catalog 的檔名比對） */
+export function pickModel(models: ModelInfo[], recommendedId?: string): string {
+  const file = CATALOG.find((c) => c.id === recommendedId)?.file.replace(/\.[^.]+$/, '').toLowerCase();
+  const match = file && models.find((m) => `${m.id} ${m.name}`.toLowerCase().includes(file));
+  return (match || models[0])?.id ?? '';
+}
+
+export function App({ engine, history: historyStore, modelsDir, modelStore, hardware, recommendation }: AppProps) {
   const [view, setView] = useState<'draw' | 'models'>('draw');
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
-  const [params, setParams] = useState<GenerationParams>({ ...DEFAULT_PARAMS, modelId: '' });
+  const [params, setParams] = useState<GenerationParams>(() => ({
+    ...DEFAULT_PARAMS,
+    ...(recommendation
+      ? { width: recommendation.width, height: recommendation.height, steps: recommendation.steps }
+      : {}),
+    modelId: '',
+  }));
   const [submitted, setSubmitted] = useState(false);
   const [progress, setProgress] = useState<JobProgress | null>(null);
   const [error, setError] = useState<EngineError | null>(null);
@@ -46,7 +65,9 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
     try {
       const m = await engine.listModels();
       setModels(m);
-      setParams((p) => (m.some((x) => x.id === p.modelId) ? p : { ...p, modelId: m[0]?.id ?? '' }));
+      setParams((p) =>
+        m.some((x) => x.id === p.modelId) ? p : { ...p, modelId: pickModel(m, recommendation?.modelId) },
+      );
     } catch (e) {
       setLoadError(toEngineError(e));
     }
@@ -59,7 +80,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
         if (!alive) return;
         setCaps(c);
         setModels(m);
-        setParams((p) => (p.modelId ? p : { ...p, modelId: m[0]?.id ?? '' }));
+        setParams((p) => (p.modelId ? p : { ...p, modelId: pickModel(m, recommendation?.modelId) }));
       },
       (e: unknown) => alive && setLoadError(toEngineError(e)),
     );
@@ -135,7 +156,13 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
         <main className="single">
           <section className="panel">
             <h2>{t.models.title}</h2>
-            <ModelsPage store={modelStore} onChanged={() => void afterModelsChanged()} />
+            {recommendation && <HardwareCard hardware={hardware ?? null} rec={recommendation} />}
+            <ModelsPage
+              store={modelStore}
+              onChanged={() => void afterModelsChanged()}
+              recommendedId={recommendation?.modelId}
+              totalRamMb={hardware?.totalRamMb}
+            />
           </section>
         </main>
       )}
@@ -167,6 +194,11 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
                 </button>
               </div>
             </div>
+          )}
+          {caps && recommendation && (
+            <p className="muted small applied">
+              {format(t.hardware.applied, { w: recommendation.width, h: recommendation.height, steps: recommendation.steps })}
+            </p>
           )}
           {caps ? (
             <GenerateForm
