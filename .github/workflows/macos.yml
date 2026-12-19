@@ -30,7 +30,7 @@ jobs:
             arch: intel
             metal: 'OFF'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       MACOSX_DEPLOYMENT_TARGET: '12.0'
     steps:
@@ -52,7 +52,7 @@ jobs:
           git clone --depth 1 --branch "$TAG" --recurse-submodules --shallow-submodules "https://github.com/$REPO.git" "$RUNNER_TEMP/sdcpp"
           cd "$RUNNER_TEMP/sdcpp"
           echo "引擎版本 $TAG（commit $(git rev-parse HEAD)）"
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DSD_METAL=${{ matrix.metal }} -DGGML_NATIVE=OFF \
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DSD_METAL=${{ matrix.metal }} -DGGML_METAL=${{ matrix.metal }} -DGGML_NATIVE=OFF \
             -DSD_OPENSSL=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
           cmake --build build --config Release -j 4 --target sd-server
           BIN=$(find build -type f -name sd-server -perm -u+x | head -1)
@@ -61,6 +61,10 @@ jobs:
           mkdir -p "$DEST"
           cp "$BIN" "$DEST/sd-server"
           codesign --force -s - "$DEST/sd-server"
+          # Intel 版不可以用 Metal：舊 Mac 的顯示卡（例如 2013 iMac 的 GT 750M）用 Metal 跑會讓引擎當掉
+          if [ "${{ matrix.metal }}" = "OFF" ] && otool -L "$DEST/sd-server" | grep -q "Metal.framework"; then
+            echo "Intel 版引擎不應該連結 Metal"; exit 1
+          fi
           otool -L "$DEST/sd-server"
           # 只能依賴 macOS 內建的系統函式庫（使用者電腦沒有 Homebrew）
           if otool -L "$DEST/sd-server" | tail -n +2 | grep -v -E "^\s*(/usr/lib/|/System/Library/)"; then
@@ -90,6 +94,23 @@ jobs:
             sleep 1
           done
           cat "$RUNNER_TEMP/sd-server.log"; exit 1
+
+      - name: 真實出圖測試（Intel 版，CPU）
+        if: matrix.arch == 'intel'
+        run: |
+          node scripts/fetch-model.mjs sd15 "$RUNNER_TEMP/models"
+          ENGINE="$GITHUB_WORKSPACE/apps/desktop/src-tauri/engines/cpu/sd-server"
+          KEY=$(openssl rand -hex 16)
+          echo "$KEY" > "$RUNNER_TEMP/api-key"
+          mkdir -p test-output
+          "$ENGINE" --listen-ip 127.0.0.1 --listen-port 7861 --model-dir "$RUNNER_TEMP/models" \
+            --api-key-file "$RUNNER_TEMP/api-key" > test-output/sd-server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -H "Authorization: Bearer $KEY" http://127.0.0.1:7861/sdcpp/v1/capabilities > /dev/null && break
+            sleep 1
+          done
+          SD_SERVER_URL=http://127.0.0.1:7861 SD_API_KEY="$KEY" npm run test:real || { tail -50 test-output/sd-server.log; exit 1; }
+          tail -20 test-output/sd-server.log
 
       - name: 打包
         # 不做 .dmg：GitHub 的 Mac 電腦常常在製作 .dmg 時出現「Resource busy」而失敗。
