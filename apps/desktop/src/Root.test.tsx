@@ -91,6 +91,22 @@ describe('App with no models', () => {
     render(<App engine={engine} history={memoryHistory()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('繪圖引擎尚未啟動');
   });
+
+  it('shows technical details for engine errors', async () => {
+    const engine: EngineAdapter = {
+      kind: 'sdcpp',
+      getCapabilities: async () => {
+        throw Object.assign(new Error('x'), { code: 'UNKNOWN', detail: 'HTTP 403: Request origin is not allowed' });
+      },
+      listModels: async () => [],
+      generate: () => {
+        throw new Error('unused');
+      },
+    };
+    render(<App engine={engine} history={memoryHistory()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('發生未知錯誤');
+    expect(screen.getByText('HTTP 403: Request origin is not allowed')).toBeInTheDocument();
+  });
 });
 
 describe('首次啟動引導', () => {

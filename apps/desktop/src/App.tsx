@@ -143,9 +143,17 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
       <main className="layout" hidden={view !== 'draw'}>
         <section className="panel">
           {loadError && (
-            <p role="alert" className="error">
-              {t.errors[loadError.code]}
-            </p>
+            <>
+              <p role="alert" className="error">
+                {t.errors[loadError.code]}
+              </p>
+              {loadError.detail && (
+                <details>
+                  <summary>{t.startup.details}</summary>
+                  <pre className="log">{loadError.detail}</pre>
+                </details>
+              )}
+            </>
           )}
           {caps && models.length === 0 && (
             <div className="notice">
