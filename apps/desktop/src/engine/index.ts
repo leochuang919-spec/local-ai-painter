@@ -1,4 +1,4 @@
-import type { EngineAdapter, EngineErrorCode } from '@lap/engine-api';
+import type { EngineAdapter, EngineErrorCode, GeneratedImage } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
 import { desktopModelStore, mockModelStore, type ModelStore } from '../models/store';
@@ -51,6 +51,8 @@ export type EngineResolution =
       modelStore?: ModelStore;
       /** 讀取引擎紀錄（出錯時顯示） */
       readLog?: () => Promise<string>;
+      /** 把圖片存到「下載項目」，回傳完整路徑 */
+      saveImage?: (img: GeneratedImage) => Promise<string>;
     }
   | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
 
@@ -97,6 +99,7 @@ export async function resolveEngine(
       modelsDir: info.modelsDir,
       modelStore: desktopModelStore(bridge),
       readLog: () => bridge.invoke<string>('engine_log'),
+      saveImage: (img) => bridge.invoke<string>('image_save', { dataUrl: img.dataUrl, seed: img.seed }),
     };
   } catch (e) {
     const detail = String(e);

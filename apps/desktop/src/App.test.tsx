@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MockEngine } from '@lap/mock-engine';
 import { App } from './App';
@@ -100,5 +100,44 @@ describe('createEngine', () => {
       batchCount: 1,
     }).result;
     expect(result.error?.code).toBe('ENGINE_CRASHED');
+  });
+});
+
+describe('下載生成過的圖片', () => {
+  const generateOne = async (saveImage?: (img: { seed: number }) => Promise<string>) => {
+    const user = userEvent.setup();
+    render(
+      <App engine={new MockEngine({ stepDelayMs: 0 })} history={memoryHistory()} saveImage={saveImage as never} />,
+    );
+    await user.type(await screen.findByLabelText('提示詞'), '貓');
+    const seed = screen.getByLabelText('種子');
+    await user.clear(seed);
+    await user.type(seed, '7');
+    await user.click(screen.getByRole('button', { name: '開始生成' }));
+    await screen.findByText('完成！');
+    const historyPanel = screen.getByRole('heading', { name: '歷史紀錄' }).closest('section')!;
+    return { user, historyPanel };
+  };
+
+  it('桌面版：歷史紀錄的圖也能存到「下載項目」，並告訴使用者檔名', async () => {
+    const saveImage = vi.fn(async () => '/Users/me/Downloads/ai-7.png');
+    const { user, historyPanel } = await generateOne(saveImage);
+    await user.click(within(historyPanel).getByRole('button', { name: '下載' }));
+    expect(saveImage).toHaveBeenCalledWith(expect.objectContaining({ seed: 7 }));
+    expect(await within(historyPanel).findByRole('status')).toHaveTextContent('已存到「下載項目」：ai-7.png');
+  });
+
+  it('儲存失敗時顯示錯誤', async () => {
+    const saveImage = vi.fn(async () => {
+      throw new Error('IO: permission denied');
+    });
+    const { user, historyPanel } = await generateOne(saveImage);
+    await user.click(within(historyPanel).getByRole('button', { name: '下載' }));
+    expect(await within(historyPanel).findByRole('alert')).toHaveTextContent('儲存失敗');
+  });
+
+  it('瀏覽器版：歷史紀錄也有下載連結', async () => {
+    const { historyPanel } = await generateOne();
+    expect(within(historyPanel).getByRole('link', { name: '下載' })).toHaveAttribute('download', 'ai-7.svg');
   });
 });

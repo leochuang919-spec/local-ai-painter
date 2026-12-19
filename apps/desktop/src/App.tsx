@@ -13,7 +13,7 @@ import {
 } from '@lap/engine-api';
 import { GenerateForm } from './components/GenerateForm';
 import { ProgressBar } from './components/ProgressBar';
-import { ImageGrid } from './components/ImageGrid';
+import { ImageGrid, type SaveImage } from './components/ImageGrid';
 import { localHistory, type HistoryStore } from './history';
 import { zhTW as t } from './i18n/zh-TW';
 import { ModelsPage } from './models/ModelsPage';
@@ -28,9 +28,11 @@ export interface AppProps {
   modelStore?: ModelStore;
   /** 讀取引擎紀錄；生成失敗時附在技術細節裡 */
   readLog?: () => Promise<string>;
+  /** 把圖片存到「下載項目」（桌面版）；沒有時用瀏覽器的下載連結 */
+  saveImage?: SaveImage;
 }
 
-export function App({ engine, history: historyStore, modelsDir, modelStore, readLog }: AppProps) {
+export function App({ engine, history: historyStore, modelsDir, modelStore, readLog, saveImage }: AppProps) {
   const [view, setView] = useState<'draw' | 'models'>('draw');
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
@@ -219,6 +221,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
             images={results}
             empty={t.results.empty}
             onReuse={(img) => setParams(img.params)}
+            onSave={saveImage}
           />
         </section>
 
@@ -236,6 +239,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
             empty={t.history.empty}
             small
             onReuse={(img) => setParams(img.params)}
+            onSave={saveImage}
           />
         </section>
       </main>

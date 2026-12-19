@@ -31,6 +31,12 @@ describe('resolveEngine', () => {
     expect(invoke).toHaveBeenCalledWith('engine_start');
     expect(r).toMatchObject({ kind: 'ready', modelsDir: 'C:\\models' });
     expect(r.kind === 'ready' && r.engine).toBeInstanceOf(SdCppEngine);
+
+    // 下載圖片交給後端存到「下載項目」
+    invoke.mockResolvedValueOnce('/Users/me/Downloads/ai-9.png');
+    const saved = r.kind === 'ready' && (await r.saveImage!({ dataUrl: 'data:image/png;base64,AA==', seed: 9 } as never));
+    expect(invoke).toHaveBeenLastCalledWith('image_save', { dataUrl: 'data:image/png;base64,AA==', seed: 9 });
+    expect(saved).toBe('/Users/me/Downloads/ai-9.png');
   });
 
   it('reports a missing engine binary', async () => {

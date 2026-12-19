@@ -114,7 +114,11 @@ export const zhTW = {
     empty: '還沒有圖片。輸入提示詞後按「開始生成」。',
     seed: '種子 {seed}',
     reuse: '套用這張的設定',
+    reuseShort: '套用設定',
     download: '下載',
+    saving: '儲存中…',
+    saved: '已存到「下載項目」：{name}',
+    saveFailed: '儲存失敗，請再試一次。',
   },
   history: {
     title: '歷史紀錄',
