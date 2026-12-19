@@ -91,6 +91,22 @@ describe('App with no models', () => {
     render(<App engine={engine} history={memoryHistory()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('繪圖引擎尚未啟動');
   });
+
+  it('shows technical details for engine errors', async () => {
+    const engine: EngineAdapter = {
+      kind: 'sdcpp',
+      getCapabilities: async () => {
+        throw Object.assign(new Error('x'), { code: 'UNKNOWN', detail: 'HTTP 403: Request origin is not allowed' });
+      },
+      listModels: async () => [],
+      generate: () => {
+        throw new Error('unused');
+      },
+    };
+    render(<App engine={engine} history={memoryHistory()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('發生未知錯誤');
+    expect(screen.getByText('HTTP 403: Request origin is not allowed')).toBeInTheDocument();
+  });
 });
 
 describe('首次啟動引導', () => {
@@ -149,5 +165,18 @@ describe('App 模型頁', () => {
 
     await user.click(screen.getByRole('button', { name: '繪圖' }));
     expect(screen.getByRole('button', { name: '開始生成' })).toBeVisible();
+  });
+});
+
+describe('生成失敗時顯示引擎紀錄', () => {
+  it('附上錯誤細節與引擎紀錄的最後一段', async () => {
+    const user = userEvent.setup();
+    const engine = new MockEngine({ stepDelayMs: 0, failWith: 'ENGINE_CRASHED', failAtStep: 1 });
+    const readLog = vi.fn(async () => '引擎已結束：signal 6\nggml_metal_init: error');
+    render(<App engine={engine} history={memoryHistory()} readLog={readLog} />);
+    await user.type(await screen.findByLabelText('提示詞'), '貓');
+    await user.click(screen.getByRole('button', { name: '開始生成' }));
+    expect(await screen.findByText(/ggml_metal_init: error/)).toBeInTheDocument();
+    expect(readLog).toHaveBeenCalledTimes(1);
   });
 });
