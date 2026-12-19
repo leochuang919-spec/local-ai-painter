@@ -45,7 +45,16 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - run: npm ci
 
+      - name: 快取編譯好的引擎（編譯要將近一小時）
+        id: engcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .engine-mac
+          # 編譯參數改變時請把 v1 加一
+          key: sdcpp-mac-v1-${{ matrix.arch }}-metal${{ matrix.metal }}-${{ hashFiles('engines/sdcpp.json') }}
+
       - name: 編譯繪圖引擎（stable-diffusion.cpp，鎖定版本）
+        if: steps.engcache.outputs.cache-hit != 'true'
         run: |
           TAG=$(node -p "require('./engines/sdcpp.json').tag")
           REPO=$(node -p "require('./engines/sdcpp.json').repo")
@@ -57,9 +66,21 @@ jobs:
           cmake --build build --config Release -j 4 --target sd-server
           BIN=$(find build -type f -name sd-server -perm -u+x | head -1)
           test -n "$BIN" || { echo "找不到 sd-server"; find build -maxdepth 3 -type f -perm -u+x; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/.engine-mac"
+          cp "$BIN" "$GITHUB_WORKSPACE/.engine-mac/sd-server"
+
+      - name: 儲存編譯好的引擎
+        if: steps.engcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .engine-mac
+          key: ${{ steps.engcache.outputs.cache-primary-key }}
+
+      - name: 放入引擎並檢查
+        run: |
           DEST="$GITHUB_WORKSPACE/apps/desktop/src-tauri/engines/cpu"
           mkdir -p "$DEST"
-          cp "$BIN" "$DEST/sd-server"
+          cp .engine-mac/sd-server "$DEST/sd-server"
           codesign --force -s - "$DEST/sd-server"
           # Intel 版不可以用 Metal：舊 Mac 的顯示卡（例如 2013 iMac 的 GT 750M）用 Metal 跑會讓引擎當掉
           if [ "${{ matrix.metal }}" = "OFF" ] && otool -L "$DEST/sd-server" | grep -q "Metal.framework"; then
@@ -98,7 +119,8 @@ jobs:
       - name: 真實出圖測試（Intel 版，CPU）
         if: matrix.arch == 'intel'
         run: |
-          node scripts/fetch-model.mjs sd15 "$RUNNER_TEMP/models"
+          # Hugging Face 偶爾會連線逾時，最多試 3 次
+          for i in 1 2 3; do node scripts/fetch-model.mjs sd15 "$RUNNER_TEMP/models" && break; [ $i = 3 ] && exit 1; sleep 20; done
           ENGINE="$GITHUB_WORKSPACE/apps/desktop/src-tauri/engines/cpu/sd-server"
           KEY=$(openssl rand -hex 16)
           echo "$KEY" > "$RUNNER_TEMP/api-key"
