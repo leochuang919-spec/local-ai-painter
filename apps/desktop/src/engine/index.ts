@@ -44,7 +44,14 @@ export interface DesktopBridge {
 }
 
 export type EngineResolution =
-  | { kind: 'ready'; engine: EngineAdapter; modelsDir?: string; modelStore?: ModelStore }
+  | {
+      kind: 'ready';
+      engine: EngineAdapter;
+      modelsDir?: string;
+      modelStore?: ModelStore;
+      /** 讀取引擎紀錄（出錯時顯示） */
+      readLog?: () => Promise<string>;
+    }
   | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
 
 export function isDesktop(): boolean {
@@ -89,6 +96,7 @@ export async function resolveEngine(
       }),
       modelsDir: info.modelsDir,
       modelStore: desktopModelStore(bridge),
+      readLog: () => bridge.invoke<string>('engine_log'),
     };
   } catch (e) {
     const detail = String(e);
