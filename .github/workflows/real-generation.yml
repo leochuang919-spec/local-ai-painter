@@ -1,8 +1,10 @@
-name: 真實出圖測試（CPU）
+name: 真實出圖測試（CPU 與顯示卡 Vulkan）
 
 # 在 GitHub 提供的免費電腦上，下載鎖定版本的 stable-diffusion.cpp 與 SD 1.5 模型，
 # 用 CPU 真的畫一張 256×256 的圖，確認軟體不是「只有外觀」。
 # 生成的圖片會上傳到該次執行的 Artifacts（real-generation-output）。
+# 顯示卡版（Vulkan）：GitHub 的免費電腦沒有顯示卡，用 Mesa 的 lavapipe（用 CPU 模擬的 Vulkan 顯示卡）
+# 實際跑一次顯示卡版引擎，確認 Vulkan 版本真的能畫圖。
 
 on:
   pull_request:
@@ -14,6 +16,7 @@ on:
       - 'scripts/**'
       - 'tests/real/**'
       - 'apps/desktop/src-tauri/src/engine.rs'
+      - 'apps/desktop/src-tauri/src/hardware.rs'
       - '.github/workflows/real-generation.yml'
   push:
     branches: [main]
@@ -105,3 +108,85 @@ jobs:
         with:
           name: real-generation-output
           path: test-output/
+
+  generate-vulkan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MODELS_DIR: ${{ github.workspace }}/.models
+      ENGINE_DIR: ${{ github.workspace }}/.engine-vulkan
+      OUTPUT_DIR: ${{ github.workspace }}/test-output-vulkan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: 安裝 Vulkan 與 lavapipe（軟體模擬的顯示卡）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers vulkan-tools
+          vulkaninfo --summary
+
+      - name: 下載繪圖引擎（stable-diffusion.cpp，Linux Vulkan 版）
+        run: node scripts/fetch-engine.mjs linux-x64-vulkan "$ENGINE_DIR"
+
+      - name: 快取模型
+        uses: actions/cache@v4
+        with:
+          path: .models
+          key: model-sd15-${{ hashFiles('catalog/models.json') }}
+
+      - name: 下載 SD 1.5 模型並驗證
+        run: node scripts/fetch-model.mjs sd15 "$MODELS_DIR"
+
+      - name: 啟動 sd-server（Vulkan）
+        run: |
+          KEY=$(openssl rand -hex 16)
+          echo "::add-mask::$KEY"
+          echo "$KEY" > "$RUNNER_TEMP/api-key"
+          echo "SD_API_KEY=$KEY" >> "$GITHUB_ENV"
+          mkdir -p "$OUTPUT_DIR"
+          cd "$ENGINE_DIR"
+          # lavapipe 是「CPU 類型」的 Vulkan 裝置，引擎預設會略過它，所以明確指定第 0 個裝置
+          GGML_VK_VISIBLE_DEVICES=0 LD_LIBRARY_PATH="$ENGINE_DIR" nohup ./sd-server --listen-ip 127.0.0.1 --listen-port 7860 \
+            --model-dir "$MODELS_DIR" --api-key-file "$RUNNER_TEMP/api-key" > "$OUTPUT_DIR/sd-server.log" 2>&1 &
+          for i in $(seq 1 120); do
+            if curl -sf -H "Authorization: Bearer $KEY" http://127.0.0.1:7860/sdcpp/v1/capabilities > /dev/null; then
+              echo "sd-server 已啟動"; exit 0
+            fi
+            sleep 1
+          done
+          echo "sd-server 啟動失敗"; cat "$OUTPUT_DIR/sd-server.log"; exit 1
+
+      - name: 真實出圖（Vulkan）
+        run: npm run test:real
+        env:
+          SD_SERVER_URL: http://127.0.0.1:7860
+          OUTPUT_DIR: ${{ github.workspace }}/test-output-vulkan
+
+      - name: 確認真的用了 Vulkan 顯示卡
+        run: |
+          cat "$OUTPUT_DIR/sd-server.log" | grep -i -E "vulkan|llvmpipe" | head -20
+          if grep -q "ggml_vulkan: No devices found" "$OUTPUT_DIR/sd-server.log"; then
+            echo "引擎沒有找到 Vulkan 裝置，實際上是用 CPU 畫的"; exit 1
+          fi
+          grep -q -i "llvmpipe" "$OUTPUT_DIR/sd-server.log" || { echo "紀錄中沒有 lavapipe 裝置，可能沒有用到 Vulkan"; exit 1; }
+
+      - name: 印出生成圖片（base64）
+        if: success()
+        run: |
+          echo "BEGIN_IMAGE_BASE64"
+          base64 -w 0 "$OUTPUT_DIR/real-generation-seed42.png"
+          echo
+          echo "END_IMAGE_BASE64"
+
+      - name: 上傳生成的圖片與紀錄
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-generation-vulkan-output
+          path: test-output-vulkan/

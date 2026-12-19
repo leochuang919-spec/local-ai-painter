@@ -41,3 +41,10 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
 - 偵測失敗不會報錯，介面改用一般電腦的建議設定。硬體資訊不會上傳。
 - `recommend()` 依硬體選模型、尺寸、步數；引擎不支援顯示卡時一律用 CPU 建議。
 - 手機預覽可用 `?hw=gpu`、`?hw=low` 模擬不同電腦。Windows 上的偵測指令由 Windows 工作流程實際執行測試。
+
+## 顯示卡加速（Vulkan）
+- 安裝檔同時附上 CPU 版（engines/cpu）與 Vulkan 版（engines/vulkan）的 sd-server。Vulkan 支援 NVIDIA、AMD、Intel 顯示卡。
+- `engine_start(mode)`：auto（有 Vulkan 且顯示記憶體 4 GB 以上的顯示卡才用）、gpu、cpu。
+  Vulkan 版啟動失敗會自動改用 CPU 版，失敗原因回傳給介面顯示（fallbackReason），紀錄存成 sd-server-vulkan-failed.log。
+- 使用者在「模型」頁的「你的電腦」卡片切換，選擇存在 localStorage（lap.gpuMode.v1），切換時呼叫 engine_restart。
+- 真實出圖測試：GitHub 的免費電腦沒有顯示卡，用 Mesa lavapipe（軟體模擬的 Vulkan 裝置）實際跑 Vulkan 版引擎出圖。

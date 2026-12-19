@@ -29,6 +29,10 @@ jobs:
         run: node scripts/fetch-engine.mjs win-x64-cpu apps/desktop/src-tauri/engines/cpu
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 下載繪圖引擎（顯示卡 Vulkan 版）
+        run: node scripts/fetch-engine.mjs win-x64-vulkan apps/desktop/src-tauri/engines/vulkan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: 打包
         run: npx tauri build --config src-tauri/tauri.engines.conf.json
         working-directory: apps/desktop
@@ -48,6 +52,7 @@ jobs:
           New-Item -ItemType Directory -Force "$dst/engines" | Out-Null
           Copy-Item apps/desktop/src-tauri/target/release/local-ai-painter.exe $dst/
           Copy-Item -Recurse apps/desktop/src-tauri/engines/cpu "$dst/engines/cpu"
+          Copy-Item -Recurse apps/desktop/src-tauri/engines/vulkan "$dst/engines/vulkan"
       - name: 上傳免安裝版
         uses: actions/upload-artifact@v4
         with:
