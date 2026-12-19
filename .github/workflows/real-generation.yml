@@ -164,6 +164,13 @@ jobs:
           SD_SERVER_URL: http://127.0.0.1:7860
           REAL_MODEL_ID: ${{ matrix.model }}
 
+      - name: 印出生成圖片（base64，方便在紀錄中檢視）
+        run: |
+          echo "BEGIN_IMAGE_BASE64"
+          base64 -w 0 "test-output/${{ matrix.model }}-seed42.png"
+          echo
+          echo "END_IMAGE_BASE64"
+
       - name: 上傳生成的圖片與紀錄
         if: always()
         uses: actions/upload-artifact@v4
