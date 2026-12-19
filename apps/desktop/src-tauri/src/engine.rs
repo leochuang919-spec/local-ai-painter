@@ -72,6 +72,11 @@ pub fn find_binary(candidates: &[PathBuf]) -> Option<PathBuf> {
     candidates.iter().find(|p| p.is_file()).cloned()
 }
 
+/// 桌面程式畫面的來源（Origin）。Tauri 的 HTTP 外掛會帶上這個標頭，
+/// sd-server 預設會以 403 拒絕不認識的來源，所以要明確允許。
+/// macOS／Linux 是 tauri://localhost，Windows 是 http(s)://tauri.localhost。
+pub const APP_ORIGINS: &str = "tauri://localhost,http://tauri.localhost,https://tauri.localhost";
+
 /// sd-server 的啟動參數
 pub fn server_args(port: u16, models_dir: &Path, key_file: &Path, output_dir: &Path) -> Vec<OsString> {
     vec![
@@ -86,6 +91,8 @@ pub fn server_args(port: u16, models_dir: &Path, key_file: &Path, output_dir: &P
         "--output-dir".into(),
         output_dir.as_os_str().to_owned(),
         "--no-media-view".into(),
+        "--cors-origins".into(),
+        APP_ORIGINS.into(),
     ]
 }
 
@@ -357,6 +364,9 @@ mod tests {
         assert_eq!(&s[0..4], ["--listen-ip", "127.0.0.1", "--listen-port", "4321"]);
         assert!(s.windows(2).any(|w| w == ["--model-dir", "/m"]));
         assert!(s.windows(2).any(|w| w == ["--api-key-file", "/k"]));
+        assert!(s.windows(2).any(|w| w == ["--cors-origins", APP_ORIGINS]));
+        assert!(APP_ORIGINS.split(',').any(|o| o == "tauri://localhost"));
+        assert!(APP_ORIGINS.split(',').any(|o| o == "http://tauri.localhost"));
     }
 
     fn hw(vulkan: bool, gpus: Vec<(&str, Option<u64>)>) -> HardwareInfo {
@@ -453,18 +463,32 @@ mod tests {
         let port = free_port().unwrap();
         let mut child = spawn_server(&binary, port, &models, &key_file, &work, fs::File::create(&log_file).unwrap()).unwrap();
         let ready = wait_ready(&mut child, port, Duration::from_secs(60));
-        let get = |auth: Option<&str>| -> String {
+        let get_from = |auth: Option<&str>, origin: Option<&str>| -> String {
             let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
             let auth = auth.map(|k| format!("Authorization: Bearer {k}\r\n")).unwrap_or_default();
-            write!(s, "GET /sdcpp/v1/model-files HTTP/1.1\r\nHost: 127.0.0.1\r\n{auth}Connection: close\r\n\r\n").unwrap();
+            let origin = origin.map(|o| format!("Origin: {o}\r\n")).unwrap_or_default();
+            write!(s, "GET /sdcpp/v1/model-files HTTP/1.1\r\nHost: 127.0.0.1\r\n{auth}{origin}Connection: close\r\n\r\n").unwrap();
             let mut out = String::new();
             s.read_to_string(&mut out).unwrap();
             out
         };
-        let result = ready.map(|_| (get(Some(&key)), get(None)));
+        let get = |auth: Option<&str>| get_from(auth, None);
+        // 桌面程式的請求會帶 Origin 標頭（macOS：tauri://localhost，Windows：http://tauri.localhost）
+        let result = ready.map(|_| {
+            (
+                get(Some(&key)),
+                get(None),
+                get_from(Some(&key), Some("tauri://localhost")),
+                get_from(Some(&key), Some("http://tauri.localhost")),
+                get_from(Some(&key), Some("https://evil.example")),
+            )
+        });
         let _ = child.kill();
         let _ = child.wait();
-        let (ok, denied) = result.unwrap_or_else(|e| panic!("{e}\n{}", tail(&log_file, 4000)));
+        let (ok, denied, mac, win, evil) = result.unwrap_or_else(|e| panic!("{e}\n{}", tail(&log_file, 4000)));
+        assert!(mac.starts_with("HTTP/1.1 200"), "macOS 來源被拒絕：{mac}");
+        assert!(win.starts_with("HTTP/1.1 200"), "Windows 來源被拒絕：{win}");
+        assert!(evil.starts_with("HTTP/1.1 403"), "其他網站應被拒絕：{evil}");
         assert!(ok.starts_with("HTTP/1.1 200"), "{ok}");
         assert!(ok.contains("v1-5-pruned-emaonly"), "{ok}");
         assert!(denied.starts_with("HTTP/1.1 401"), "{denied}");
