@@ -26,9 +26,11 @@ export interface AppProps {
   modelsDir?: string;
   /** 模型下載與管理；沒有時不顯示「模型」頁 */
   modelStore?: ModelStore;
+  /** 讀取引擎紀錄；生成失敗時附在技術細節裡 */
+  readLog?: () => Promise<string>;
 }
 
-export function App({ engine, history: historyStore, modelsDir, modelStore }: AppProps) {
+export function App({ engine, history: historyStore, modelsDir, modelStore, readLog }: AppProps) {
   const [view, setView] = useState<'draw' | 'models'>('draw');
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
@@ -41,6 +43,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
   const [history, setHistory] = useState<GeneratedImage[]>(() => store.load());
   const jobRef = useRef<GenerationJob | null>(null);
   const [loadError, setLoadError] = useState<EngineError | null>(null);
+  const [engineLog, setEngineLog] = useState<string>('');
 
   const refreshModels = async () => {
     try {
@@ -85,12 +88,16 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
     setSubmitted(true);
     if (!caps || issues.length > 0 || running) return;
     setError(null);
+    setEngineLog('');
     setResults([]);
     const job = engine.generate(params, setProgress);
     jobRef.current = job;
     const result = await job.result;
     jobRef.current = null;
-    if (result.error) setError(result.error);
+    if (result.error) {
+      setError(result.error);
+      if (readLog) setEngineLog(await readLog().catch((e: unknown) => String(e)));
+    }
     if (result.images.length > 0) {
       setResults(result.images);
       setHistory((prev) => {
@@ -196,9 +203,17 @@ export function App({ engine, history: historyStore, modelsDir, modelStore }: Ap
           <h2>{t.results.title}</h2>
           {progress && <ProgressBar progress={progress} />}
           {error && (
-            <p role="alert" className="error">
-              {t.errors[error.code]}
-            </p>
+            <>
+              <p role="alert" className="error">
+                {t.errors[error.code]}
+              </p>
+              {(error.detail || engineLog) && (
+                <details>
+                  <summary>{t.startup.details}</summary>
+                  <pre className="log">{[error.detail, engineLog].filter(Boolean).join('\n\n')}</pre>
+                </details>
+              )}
+            </>
           )}
           <ImageGrid
             images={results}

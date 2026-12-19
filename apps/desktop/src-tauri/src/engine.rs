@@ -230,6 +230,21 @@ pub async fn engine_start(app: AppHandle, state: State<'_, EngineState>) -> Resu
     Ok(info)
 }
 
+/// 引擎紀錄的最後一段（出錯時顯示給使用者，方便回報問題），並告知引擎是否還在執行
+#[tauri::command]
+pub fn engine_log(app: AppHandle, state: State<'_, EngineState>) -> Result<String, String> {
+    let (_, engine_dir) = data_paths(&app)?;
+    let mut status = String::new();
+    if let Ok(mut guard) = state.0.lock() {
+        if let Some(r) = guard.as_mut() {
+            if let Ok(Some(code)) = r.child.try_wait() {
+                status = format!("引擎已結束：{code}\n");
+            }
+        }
+    }
+    Ok(format!("{status}{}", tail(&engine_dir.join("sd-server.log"), 4000)))
+}
+
 #[tauri::command]
 pub fn engine_stop(state: State<'_, EngineState>) {
     state.stop();

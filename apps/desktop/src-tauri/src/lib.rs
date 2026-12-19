@@ -37,6 +37,7 @@ pub fn run() {
             app_info,
             engine::engine_start,
             engine::engine_stop,
+            engine::engine_log,
             engine::engine_paths,
             models::catalog_status,
             models::model_download,
