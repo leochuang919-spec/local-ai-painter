@@ -104,6 +104,10 @@ code, .log { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; 
 .small { font-size: 0.85rem; }
 .small-btn { padding: 6px 12px; font-size: 0.9rem; }
 .badge-ok { background: color-mix(in srgb, #2f9e44 15%, transparent); color: #2f9e44; border-color: color-mix(in srgb, #2f9e44 40%, transparent); }
+.recommended { background: var(--bg); border-radius: 8px; padding: 6px 10px; }
+.recommended summary { cursor: pointer; font-weight: 600; }
+.recommended > * + * { margin-top: 6px; }
+.rec-row code { display: block; white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; user-select: all; }
 .consent { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--border); padding-top: 8px; width: 100%; }
 .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; }
 .check input { width: auto; margin-top: 4px; }

@@ -34,4 +34,9 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
 - 下載前檢查硬碟空間（多留 512 MB），進度以 `model-download-progress` 事件傳給介面。
 - 使用者必須先勾選同意模型授權條款才能下載。
 - `.github/workflows/verify-catalog.yml`：修改清單時與每週一次，實際下載每個模型核對大小與 SHA-256。
+- 模型可附 `recommended`（建議取樣器、步數、CFG、尺寸、提示詞開頭、負面提示詞），顯示在模型卡上並可一鍵複製。
+  有建議設定的模型會在 `real-generation.yml` 的 recommended 工作裡用該設定真的畫一張 512×512（`tests/real/recommended.test.ts`），
+  並檢查圖片不是灰灰的（VAE 錯誤時常見）。
+- 下載後的檔名由清單的 `file` 決定，要能讓 `guessFamily` 判斷出正確種類（例如檔名含 `sd15`），有測試檢查。
+- 動漫模型：AAM AnyLoRA Anime Mix（Lykon/AnyLoRA）、Counterfeit V2.5 fp16（gsdf/Counterfeit-V2.5），皆為 CreativeML OpenRAIL-M、內含 VAE 的單一檔案。
 - M3：v0.1 發行。

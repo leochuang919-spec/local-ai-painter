@@ -6,6 +6,7 @@ import { ModelsPage, errorText } from './ModelsPage';
 import { Welcome } from './Welcome';
 import { desktopModelStore, downloadErrorCode, mockModelStore, type ModelStore, type StoreBridge } from './store';
 import { CATALOG } from './catalog';
+import { samplerLabels } from '../i18n/zh-TW';
 
 const sd15 = CATALOG.find((m) => m.id === 'sd15')!;
 
@@ -21,6 +22,42 @@ describe('模型清單（catalog）', () => {
       expect(m.license).not.toBe('');
       expect(m.licenseUrl).toMatch(/^https:\/\//);
     }
+  });
+});
+
+describe('動漫模型', () => {
+  const anime = CATALOG.filter((m) => m.recommended);
+
+  it('至少有一個適合只用 CPU 的 SD 1.5 動漫模型，並附上合理的建議設定', () => {
+    expect(anime.length).toBeGreaterThanOrEqual(1);
+    for (const m of anime) {
+      const r = m.recommended!;
+      expect(m.family, m.id).toBe('sd1');
+      expect(m.recommendedFor, m.id).toBe('cpu');
+      expect(Object.keys(samplerLabels), m.id).toContain(r.sampler);
+      expect(r.steps).toBeGreaterThanOrEqual(15);
+      expect(r.steps).toBeLessThanOrEqual(30);
+      expect(r.width % 64 + (r.height % 64)).toBe(0);
+      expect(r.promptPrefix).toContain('best quality');
+      expect(r.negativePrompt).toContain('worst quality');
+    }
+  });
+
+  it('模型卡顯示建議設定，並可複製提示詞', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const m = anime[0]!;
+    render(<ModelsPage store={mockModelStore({ installed: [] })} />);
+    const c = card(m.name);
+    expect(within(c).getByText(m.license)).toBeInTheDocument();
+
+    await user.click(within(c).getByText('建議設定（畫得更好看）'));
+    expect(within(c).getByText(new RegExp(`步數 ${m.recommended!.steps}`))).toBeVisible();
+    const copyButtons = within(c).getAllByRole('button', { name: '複製' });
+    await user.click(copyButtons[1]!);
+    expect(writeText).toHaveBeenCalledWith(m.recommended!.negativePrompt);
+    expect(within(c).getByRole('button', { name: '已複製 ✓' })).toBeInTheDocument();
   });
 });
 

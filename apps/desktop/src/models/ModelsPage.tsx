@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { format, zhTW as t } from '../i18n/zh-TW';
-import { CATALOG, formatGB, type CatalogEntry } from './catalog';
+import { format, samplerLabels, zhTW as t } from '../i18n/zh-TW';
+import { CATALOG, formatGB, type CatalogEntry, type RecommendedSettings } from './catalog';
 import { downloadErrorCode, type DownloadProgress, type ModelStatus, type ModelStore } from './store';
 
 interface Props {
@@ -12,6 +12,49 @@ interface Props {
 export function errorText(code: string): string {
   const key = code.startsWith('HTTP_') ? 'HTTP' : code;
   return t.models.errors[key] ?? t.models.errors.UNKNOWN!;
+}
+
+/** 模型卡上的「建議設定」：取樣器、步數、尺寸，以及可以一鍵複製的提示詞 */
+export function RecommendedBox({ r }: { r: RecommendedSettings }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+    } catch {
+      setCopied(null);
+    }
+  };
+  const rows: [string, string, string][] = [
+    ['prompt', t.models.rec.prompt, r.promptPrefix.trim()],
+    ['negative', t.models.rec.negative, r.negativePrompt],
+  ];
+  return (
+    <details className="recommended">
+      <summary>{t.models.rec.title}</summary>
+      <p className="small">
+        {format(t.models.rec.settings, {
+          sampler: samplerLabels[r.sampler] ?? r.sampler,
+          steps: r.steps,
+          cfg: r.cfgScale,
+          w: r.width,
+          h: r.height,
+        })}
+      </p>
+      {rows.map(([key, label, text]) => (
+        <div key={key} className="rec-row">
+          <div className="row-between">
+            <span className="small">{label}</span>
+            <button type="button" className="link small" onClick={() => void copy(key, text)}>
+              {copied === key ? t.models.rec.copied : t.models.rec.copy}
+            </button>
+          </div>
+          <code>{text}</code>
+        </div>
+      ))}
+      <p className="muted small">{t.models.rec.tip}</p>
+    </details>
+  );
 }
 
 export function ModelsPage({ store, onChanged }: Props) {
@@ -83,6 +126,7 @@ export function ModelsPage({ store, onChanged }: Props) {
                   </a>
                 </span>
               </p>
+              {m.recommended && <RecommendedBox r={m.recommended} />}
 
               {err && (
                 <p role="alert" className="error">
