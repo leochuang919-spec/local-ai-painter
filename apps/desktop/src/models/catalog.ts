@@ -14,6 +14,19 @@ export interface CatalogEntry {
   usageNotice: string;
   minRamGB: number;
   recommendedFor: 'cpu' | 'gpu';
+  /** 模型作者或我們測試過的建議設定（顯示在模型卡上） */
+  recommended?: RecommendedSettings;
+}
+
+export interface RecommendedSettings {
+  sampler: string;
+  steps: number;
+  cfgScale: number;
+  width: number;
+  height: number;
+  /** 建議放在提示詞最前面的文字 */
+  promptPrefix: string;
+  negativePrompt: string;
 }
 
 export const CATALOG: CatalogEntry[] = catalogJson.models as CatalogEntry[];

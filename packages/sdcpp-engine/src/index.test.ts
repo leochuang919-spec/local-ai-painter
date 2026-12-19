@@ -196,6 +196,13 @@ describe('helpers', () => {
     expect(guessFamily('dreamshaper_8.safetensors')).toBe('unknown');
   });
 
+  it('精選清單裡每個模型的檔名都能判斷出正確的模型種類', async () => {
+    const { models } = (await import('../../../catalog/models.json')).default as {
+      models: { id: string; file: string; family: string }[];
+    };
+    for (const m of models) expect(guessFamily(m.file), m.id).toBe(m.family);
+  });
+
   it('classifies errors', () => {
     expect(classifyError('generation_failed', 'CUDA out of memory')).toBe('OUT_OF_MEMORY');
     expect(classifyError('invalid_model_config', 'x')).toBe('MODEL_NOT_FOUND');

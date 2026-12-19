@@ -105,3 +105,75 @@ jobs:
         with:
           name: real-generation-output
           path: test-output/
+
+  # 精選清單中有「建議設定」的模型（例如動漫模型）：照模型卡上的建議設定真的畫一張 512×512。
+  recommended:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [aam-anime, counterfeit-v25]
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MODELS_DIR: ${{ github.workspace }}/.models
+      ENGINE_DIR: ${{ github.workspace }}/.engine
+      OUTPUT_DIR: ${{ github.workspace }}/test-output
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: 下載繪圖引擎（stable-diffusion.cpp，Linux CPU 版）
+        run: node scripts/fetch-engine.mjs linux-x64-cpu "$ENGINE_DIR"
+
+      - name: 快取模型
+        uses: actions/cache@v4
+        with:
+          path: .models
+          key: model-${{ matrix.model }}-${{ hashFiles('catalog/models.json') }}
+
+      - name: 下載模型並驗證
+        # Hugging Face 偶爾會連線逾時，最多試 3 次
+        run: for i in 1 2 3; do node scripts/fetch-model.mjs ${{ matrix.model }} "$MODELS_DIR" && break; [ $i = 3 ] && exit 1; sleep 20; done
+
+      - name: 啟動 sd-server
+        run: |
+          KEY=$(openssl rand -hex 16)
+          echo "::add-mask::$KEY"
+          echo "$KEY" > "$RUNNER_TEMP/api-key"
+          echo "SD_API_KEY=$KEY" >> "$GITHUB_ENV"
+          mkdir -p "$OUTPUT_DIR"
+          cd "$ENGINE_DIR"
+          LD_LIBRARY_PATH="$ENGINE_DIR" nohup ./sd-server --listen-ip 127.0.0.1 --listen-port 7860 \
+            --model-dir "$MODELS_DIR" --api-key-file "$RUNNER_TEMP/api-key" > "$OUTPUT_DIR/sd-server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -H "Authorization: Bearer $KEY" http://127.0.0.1:7860/sdcpp/v1/capabilities > /dev/null; then
+              echo "sd-server 已啟動"; exit 0
+            fi
+            sleep 1
+          done
+          echo "sd-server 啟動失敗"; cat "$OUTPUT_DIR/sd-server.log"; exit 1
+
+      - name: 用建議設定真實出圖
+        run: npx vitest run -c vitest.real.config.ts tests/real/recommended.test.ts || { tail -50 "$OUTPUT_DIR/sd-server.log"; exit 1; }
+        env:
+          SD_SERVER_URL: http://127.0.0.1:7860
+          REAL_MODEL_ID: ${{ matrix.model }}
+
+      - name: 印出生成圖片（base64，方便在紀錄中檢視）
+        run: |
+          echo "BEGIN_IMAGE_BASE64"
+          base64 -w 0 "test-output/${{ matrix.model }}-seed42.png"
+          echo
+          echo "END_IMAGE_BASE64"
+
+      - name: 上傳生成的圖片與紀錄
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recommended-${{ matrix.model }}
+          path: test-output/

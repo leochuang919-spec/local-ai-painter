@@ -18,6 +18,56 @@
       "usageNotice": "使用時不得用於違法、傷害他人、散布不實資訊等用途（詳見授權條款的使用限制）。"
     },
     {
+      "id": "aam-anime",
+      "name": "AAM AnyLoRA Anime Mix（動漫風格）",
+      "family": "sd1",
+      "category": "checkpoints",
+      "file": "AAM-AnyLoRA-AnimeMix-sd15.safetensors",
+      "url": "https://huggingface.co/Lykon/AnyLoRA/resolve/main/AAM_Anylora_AnimeMix.safetensors",
+      "sizeBytes": 3455824250,
+      "sha256": "354b8c571d3abe963e1520d3b4e0647be519841f4376fc5d16f7f5e7859f7d49",
+      "license": "CreativeML OpenRAIL-M",
+      "licenseUrl": "https://huggingface.co/Lykon/AnyLoRA/blob/main/README.md",
+      "description": "以 SD 1.5 為基礎、專門畫二次元的模型（作者 Lykon），畫風像動畫截圖：線條乾淨、顏色鮮明。和 SD 1.5 一樣只用 CPU 也能跑，速度差不多。",
+      "minRamGB": 8,
+      "recommendedFor": "cpu",
+      "usageNotice": "使用時不得用於違法、傷害他人、散布不實資訊等用途（詳見授權條款的使用限制）。",
+      "recommended": {
+        "sampler": "euler_a",
+        "steps": 25,
+        "cfgScale": 7,
+        "width": 512,
+        "height": 512,
+        "promptPrefix": "masterpiece, best quality, anime screencap, ",
+        "negativePrompt": "lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, text, error, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry"
+      }
+    },
+    {
+      "id": "counterfeit-v25",
+      "name": "Counterfeit V2.5（動漫插畫風格）",
+      "family": "sd1",
+      "category": "checkpoints",
+      "file": "Counterfeit-V2.5-sd15-fp16.safetensors",
+      "url": "https://huggingface.co/gsdf/Counterfeit-V2.5/resolve/main/Counterfeit-V2.5_fp16.safetensors",
+      "sizeBytes": 2132626071,
+      "sha256": "71e703a0fca0e284dd9868bca3ce63c64084db1f0d68835f0a31e1f4e5b7cca6",
+      "license": "CreativeML OpenRAIL-M",
+      "licenseUrl": "https://huggingface.co/gsdf/Counterfeit-V2.5/blob/main/README.md",
+      "description": "以 SD 1.5 為基礎的動漫插畫模型（作者 gsdf），畫面細緻、偏精美插畫。檔案只有約 2 GB，是最省空間的選擇。",
+      "minRamGB": 8,
+      "recommendedFor": "cpu",
+      "usageNotice": "使用時不得用於違法、傷害他人、散布不實資訊等用途（詳見授權條款的使用限制）。",
+      "recommended": {
+        "sampler": "dpm++2m",
+        "steps": 20,
+        "cfgScale": 8,
+        "width": 512,
+        "height": 512,
+        "promptPrefix": "masterpiece, best quality, ",
+        "negativePrompt": "lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, text, error, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry, extra fingers, fewer fingers"
+      }
+    },
+    {
       "id": "sdxl",
       "name": "Stable Diffusion XL 1.0",
       "family": "sdxl",
