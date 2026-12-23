@@ -1,22 +1,20 @@
-import type { ReactNode } from 'react';
-import type {
-  EngineCapabilities,
-  GenerationParams,
-  ModelFamily,
-  ModelInfo,
-  ParamIssue,
-} from '@lap/engine-api';
-import { issuesByField, samplerLabels, zhTW as t } from '../i18n/zh-TW';
+import { useState } from 'react';
+import type { GenerationParams, ModelFamily, ModelInfo, ParamField } from '@lap/engine-api';
+import { catalogFor, defaultNegative, hasChinese, STYLE_PRESETS, type StyleId } from '../draw/prompt';
+import { zhTW as t } from '../i18n/zh-TW';
+import { Icon } from './Icon';
+import { ModelHub } from './ModelHub';
+import { TagPicker } from './TagPicker';
 
 interface Props {
-  caps: EngineCapabilities;
   models: ModelInfo[];
   params: GenerationParams;
   onChange: (p: GenerationParams) => void;
-  issues: ParamIssue[];
-  running: boolean;
-  onGenerate: () => void;
-  onCancel: () => void;
+  onModel: (id: string) => void;
+  styleId: StyleId;
+  onStyle: (id: StyleId) => void;
+  errors: Partial<Record<ParamField, string>>;
+  onDownloadModels?: () => void;
 }
 
 type SizePreset = { w: number; h: number; kind: keyof typeof t.sizes };
@@ -25,209 +23,120 @@ type SizePreset = { w: number; h: number; kind: keyof typeof t.sizes };
 export const SIZE_PRESETS: Record<ModelFamily, SizePreset[]> = {
   sd1: [
     { w: 512, h: 512, kind: 'square' },
-    { w: 768, h: 512, kind: 'landscape' },
     { w: 512, h: 768, kind: 'portrait' },
+    { w: 768, h: 512, kind: 'landscape' },
   ],
   sdxl: [
     { w: 1024, h: 1024, kind: 'square' },
-    { w: 1216, h: 832, kind: 'landscape' },
     { w: 832, h: 1216, kind: 'portrait' },
+    { w: 1216, h: 832, kind: 'landscape' },
   ],
   unknown: [{ w: 512, h: 512, kind: 'square' }],
 };
 
-const MAX_SEED = 2 ** 32 - 1;
-
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-    </div>
-  );
-}
-
-export function GenerateForm(props: Props) {
-  const { caps, models, params, onChange, issues, running, onGenerate, onCancel } = props;
-  const err = issuesByField(issues);
-  const family = models.find((m) => m.id === params.modelId)?.family ?? 'unknown';
-  const presets = SIZE_PRESETS[family];
-  const sizeKey = `${params.width}x${params.height}`;
-  const set = <K extends keyof GenerationParams>(k: K, v: GenerationParams[K]) =>
-    onChange({ ...params, [k]: v });
-
-  const changeModel = (id: string) => {
-    const fam = models.find((m) => m.id === id)?.family ?? 'unknown';
-    const first = SIZE_PRESETS[fam][0];
-    onChange({ ...params, modelId: id, width: first?.w ?? 512, height: first?.h ?? 512 });
-  };
-
-  const fieldError = (k: keyof GenerationParams) =>
-    err[k] ? (
-      <span className="field-error" id={`${k}-error`}>
-        {err[k]}
-      </span>
-    ) : null;
-  const a11y = (k: keyof GenerationParams) => ({
-    id: k,
-    'aria-invalid': err[k] ? true : undefined,
-    'aria-describedby': err[k] ? `${k}-error` : undefined,
-  });
+export function GenerateForm({ models, params, onChange, onModel, styleId, onStyle, errors, onDownloadModels }: Props) {
+  const [negativeOpen, setNegativeOpen] = useState(false);
+  const model = models.find((m) => m.id === params.modelId);
+  const preset = defaultNegative(catalogFor(model));
+  const presets = SIZE_PRESETS[model?.family ?? 'unknown'];
+  const isPreset = presets.some((p) => p.w === params.width && p.h === params.height);
+  const sizes = isPreset ? presets : [...presets, { w: params.width, h: params.height, kind: 'custom' as const }];
 
   return (
-    <form
-      className="form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onGenerate();
-      }}
-    >
-      <Field id="modelId" label={t.form.model}>
-        <select
-          value={params.modelId}
-          onChange={(e) => changeModel(e.target.value)}
-          {...a11y('modelId')}
-        >
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-        {fieldError('modelId')}
-      </Field>
-
-      <Field id="prompt" label={t.form.prompt}>
+    <div className="form">
+      <section className="block">
+        <label className="block-title" htmlFor="prompt">
+          {t.form.prompt}
+        </label>
         <textarea
-          rows={3}
+          id="prompt"
+          rows={4}
           value={params.prompt}
           placeholder={t.form.promptPlaceholder}
-          onChange={(e) => set('prompt', e.target.value)}
-          {...a11y('prompt')}
+          aria-invalid={errors.prompt ? true : undefined}
+          aria-describedby={errors.prompt ? 'prompt-error' : undefined}
+          onChange={(e) => onChange({ ...params, prompt: e.target.value })}
         />
-        {fieldError('prompt')}
-      </Field>
+        {errors.prompt && (
+          <span className="field-error" id="prompt-error">
+            {errors.prompt}
+          </span>
+        )}
+        {hasChinese(params.prompt) && (
+          <p className="warn small" role="status">
+            {t.form.chineseWarning}
+          </p>
+        )}
+        <TagPicker prompt={params.prompt} onChange={(prompt) => onChange({ ...params, prompt })} />
+      </section>
 
-      <Field id="negativePrompt" label={t.form.negativePrompt}>
-        <textarea
-          rows={2}
-          value={params.negativePrompt}
-          id="negativePrompt"
-          placeholder={t.form.negativePlaceholder}
-          onChange={(e) => set('negativePrompt', e.target.value)}
-        />
-      </Field>
-
-      <Field id="width" label={t.form.size}>
-        <select
-          value={sizeKey}
-          onChange={(e) => {
-            const [w, h] = e.target.value.split('x').map(Number);
-            onChange({ ...params, width: w ?? 512, height: h ?? 512 });
-          }}
-          {...a11y('width')}
-        >
-          {!presets.some((p) => `${p.w}x${p.h}` === sizeKey) && (
-            <option value={sizeKey}>
-              {params.width} × {params.height}
-            </option>
-          )}
-          {presets.map((p) => (
-            <option key={`${p.w}x${p.h}`} value={`${p.w}x${p.h}`}>
-              {t.sizes[p.kind]} {p.w} × {p.h}
-            </option>
+      <section className="block" aria-labelledby="style-title">
+        <h2 id="style-title">{t.styles.title}</h2>
+        <div className="chips">
+          {STYLE_PRESETS.map((s) => (
+            <button key={s.id} type="button" className="chip" aria-pressed={styleId === s.id} onClick={() => onStyle(s.id)}>
+              {t.styles.names[s.id]}
+            </button>
           ))}
-        </select>
-        {fieldError('width') ?? fieldError('height')}
-      </Field>
-
-      <div className="two-col">
-        <Field id="steps" label={t.form.steps}>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={150}
-            value={Number.isNaN(params.steps) ? '' : params.steps}
-            onChange={(e) => set('steps', e.target.valueAsNumber)}
-            {...a11y('steps')}
-          />
-          <small className="muted">{t.form.stepsHint}</small>
-          {fieldError('steps')}
-        </Field>
-        <Field id="cfgScale" label={t.form.cfgScale}>
-          <input
-            type="number"
-            inputMode="decimal"
-            step={0.5}
-            min={1}
-            max={30}
-            value={Number.isNaN(params.cfgScale) ? '' : params.cfgScale}
-            onChange={(e) => set('cfgScale', e.target.valueAsNumber)}
-            {...a11y('cfgScale')}
-          />
-          <small className="muted">{t.form.cfgHint}</small>
-          {fieldError('cfgScale')}
-        </Field>
-      </div>
-
-      <Field id="seed" label={t.form.seed}>
-        <div className="row">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={-1}
-            max={MAX_SEED}
-            value={Number.isNaN(params.seed) ? '' : params.seed}
-            onChange={(e) => set('seed', e.target.valueAsNumber)}
-            {...a11y('seed')}
-          />
-          <button type="button" className="secondary" onClick={() => set('seed', -1)}>
-            {t.form.randomSeed}
-          </button>
         </div>
-        <small className="muted">{t.form.seedHint}</small>
-        {fieldError('seed')}
-      </Field>
+      </section>
 
-      <div className="two-col">
-        <Field id="sampler" label={t.form.sampler}>
-          <select
-            value={params.sampler}
-            onChange={(e) => set('sampler', e.target.value)}
-            {...a11y('sampler')}
+      <ModelHub
+        models={models}
+        selectedId={params.modelId}
+        onSelect={onModel}
+        onDownload={onDownloadModels}
+        error={errors.modelId}
+      />
+
+      <section className="block" aria-labelledby="size-title">
+        <h2 id="size-title">{t.form.size}</h2>
+        <div className="chips">
+          {sizes.map((p) => (
+            <button
+              key={`${p.w}x${p.h}`}
+              type="button"
+              className="chip"
+              aria-pressed={p.w === params.width && p.h === params.height}
+              onClick={() => onChange({ ...params, width: p.w, height: p.h })}
+            >
+              {t.sizes[p.kind]} {p.w}×{p.h}
+            </button>
+          ))}
+        </div>
+        {(errors.width ?? errors.height) && <span className="field-error">{errors.width ?? errors.height}</span>}
+      </section>
+
+      <section className="block negative">
+        <div className="row-between">
+          <button
+            type="button"
+            className="block-title fold"
+            aria-expanded={negativeOpen}
+            aria-controls="negative-body"
+            onClick={() => setNegativeOpen(!negativeOpen)}
           >
-            {caps.samplers.map((s) => (
-              <option key={s} value={s}>
-                {samplerLabels[s] ?? s}
-              </option>
-            ))}
-          </select>
-          {fieldError('sampler')}
-        </Field>
-        <Field id="batchCount" label={t.form.batchCount}>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={caps.maxBatchCount}
-            value={Number.isNaN(params.batchCount) ? '' : params.batchCount}
-            onChange={(e) => set('batchCount', e.target.valueAsNumber)}
-            {...a11y('batchCount')}
+            {t.form.negativeTitle}
+            <Icon name="chevron" />
+          </button>
+          {params.negativePrompt !== preset && (
+            <button type="button" className="link" onClick={() => onChange({ ...params, negativePrompt: preset })}>
+              {t.form.negativeReset}
+            </button>
+          )}
+        </div>
+        <div id="negative-body" hidden={!negativeOpen}>
+          <p className="muted small">{t.form.negativeHelp}</p>
+          <textarea
+            rows={5}
+            aria-label={t.form.negativePrompt}
+            value={params.negativePrompt}
+            placeholder={t.form.negativePlaceholder}
+            onChange={(e) => onChange({ ...params, negativePrompt: e.target.value })}
           />
-          {fieldError('batchCount')}
-        </Field>
-      </div>
-
-      {running ? (
-        <button type="button" className="danger" onClick={onCancel}>
-          {t.form.cancel}
-        </button>
-      ) : (
-        <button type="submit" className="primary">
-          {t.form.generate}
-        </button>
-      )}
-    </form>
+        </div>
+      </section>
+      <p className="muted small">{t.form.privacy}</p>
+    </div>
   );
 }

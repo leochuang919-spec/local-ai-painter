@@ -13,6 +13,7 @@ on:
       - 'catalog/**'
       - 'scripts/**'
       - 'tests/real/**'
+      - 'apps/desktop/src/draw/**'
       - 'apps/desktop/src-tauri/src/engine.rs'
       - '.github/workflows/real-generation.yml'
   push:
@@ -106,7 +107,7 @@ jobs:
           name: real-generation-output
           path: test-output/
 
-  # 精選清單中有「建議設定」的模型（例如動漫模型）：照模型卡上的建議設定真的畫一張 512×512。
+  # 精選清單中有「建議設定」的模型（例如動漫模型）：照模型卡上的建議設定，每種主要畫風真的畫一張 512×512。
   recommended:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -166,10 +167,12 @@ jobs:
 
       - name: 印出生成圖片（base64，方便在紀錄中檢視）
         run: |
-          echo "BEGIN_IMAGE_BASE64"
-          base64 -w 0 "test-output/${{ matrix.model }}-seed42.png"
-          echo
-          echo "END_IMAGE_BASE64"
+          for f in test-output/${{ matrix.model }}-*-seed42.png; do
+            echo "BEGIN_IMAGE_BASE64 $(basename "$f")"
+            base64 -w 0 "$f"
+            echo
+            echo "END_IMAGE_BASE64"
+          done
 
       - name: 上傳生成的圖片與紀錄
         if: always()

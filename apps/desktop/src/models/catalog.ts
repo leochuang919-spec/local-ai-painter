@@ -6,6 +6,8 @@ export interface CatalogEntry {
   id: string;
   name: string;
   family: ModelFamily;
+  /** 畫風分類，供模型卡片篩選 */
+  style: 'anime' | 'general';
   file: string;
   sizeBytes: number;
   license: string;
