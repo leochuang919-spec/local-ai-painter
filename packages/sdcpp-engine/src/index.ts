@@ -208,6 +208,8 @@ export class SdCppEngine implements EngineAdapter {
         sample_steps: params.steps,
         guidance: { txt_cfg: params.cfgScale },
       },
+      // sd-server 不解析提示詞裡的 <lora:...>，只接受這個欄位
+      lora: (params.loras ?? []).map((l) => ({ path: l.id, multiplier: l.strength })),
       output_format: 'png',
       preview: 'none',
       model: {

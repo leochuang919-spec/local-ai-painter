@@ -149,6 +149,13 @@ describe('SdCppEngine', () => {
     expect(body.model).toMatchObject({ recipe: 'sdxl-checkpoint' });
   });
 
+  it('把 LoRA 放在 lora 欄位（sd-server 不解析提示詞裡的標籤）', () => {
+    const e = engine(fakeServer({}).fetch);
+    expect(e.buildRequest(params, 1).lora).toEqual([]);
+    const body = e.buildRequest({ ...params, loras: [{ id: 'a.safetensors', strength: 0.8 }] }, 1);
+    expect(body.lora).toEqual([{ path: 'a.safetensors', multiplier: 0.8 }]);
+  });
+
   it('cancels a running job on the server', async () => {
     const server = fakeServer({
       jobStates: [{ id: 'job_1', status: 'generating', progress: { stage: 'sampling', pass: 1, completed: 1, unit: 'steps' } }],

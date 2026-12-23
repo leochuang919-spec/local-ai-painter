@@ -40,3 +40,10 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
 - 下載後的檔名由清單的 `file` 決定，要能讓 `guessFamily` 判斷出正確種類（例如檔名含 `sd15`），有測試檢查。
 - 動漫模型：AAM AnyLoRA Anime Mix（Lykon/AnyLoRA）、Counterfeit V2.5 fp16（gsdf/Counterfeit-V2.5），皆為 CreativeML OpenRAIL-M、內含 VAE 的單一檔案。
 - M3：v0.1 發行。
+
+## LoRA（用圖片訓練出來的角色或畫風）
+- `loras.rs` 負責匯入、列出、刪除，檔案放在 `models/loras/`。只收 `.safetensors`，並檢查檔頭確認是 LoRA、適用哪種模型（看跨注意力層的寬度：768 是 SD 1.x，2048 是 SDXL）、以及觸發詞（`modelspec.trigger_phrase`）。
+- 介面以位元組直接傳檔案內容給 Rust，檔名放在 `x-file-name` 標頭（經 encodeURIComponent 編碼）。
+- 生成時以 `GenerationParams.loras` 傳遞。sd-server 不解析提示詞裡的 `<lora:...>`，只接受請求的 `lora` 欄位。
+- 不適用目前模型的 LoRA 會提醒並略過，避免整張圖失敗。
+- `tests/real/lora.test.ts` 真的畫三張圖，確認套用 LoRA 會改變圖片、取消後恢復。

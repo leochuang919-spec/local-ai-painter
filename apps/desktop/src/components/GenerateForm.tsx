@@ -17,6 +17,8 @@ interface Props {
   running: boolean;
   onGenerate: () => void;
   onCancel: () => void;
+  /** 放在模型選單下方的 LoRA 區塊 */
+  loraSlot?: ReactNode;
 }
 
 type SizePreset = { w: number; h: number; kind: keyof typeof t.sizes };
@@ -96,6 +98,8 @@ export function GenerateForm(props: Props) {
         </select>
         {fieldError('modelId')}
       </Field>
+
+      {props.loraSlot}
 
       <Field id="prompt" label={t.form.prompt}>
         <textarea

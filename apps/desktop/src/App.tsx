@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_PARAMS,
   validateParams,
@@ -16,6 +16,9 @@ import { ProgressBar } from './components/ProgressBar';
 import { ImageGrid, type SaveImage } from './components/ImageGrid';
 import { localHistory, type HistoryStore } from './history';
 import { zhTW as t } from './i18n/zh-TW';
+import { LoraPage } from './lora/LoraPage';
+import { LoraPicker } from './lora/LoraPicker';
+import { usableLoras, type LoraFile, type LoraStore } from './lora/store';
 import { ModelsPage } from './models/ModelsPage';
 import type { ModelStore } from './models/store';
 
@@ -26,14 +29,16 @@ export interface AppProps {
   modelsDir?: string;
   /** 模型下載與管理；沒有時不顯示「模型」頁 */
   modelStore?: ModelStore;
+  /** LoRA 匯入與管理；沒有時不顯示 LoRA 相關畫面 */
+  loraStore?: LoraStore;
   /** 讀取引擎紀錄；生成失敗時附在技術細節裡 */
   readLog?: () => Promise<string>;
   /** 把圖片存到「下載項目」（桌面版）；沒有時用瀏覽器的下載連結 */
   saveImage?: SaveImage;
 }
 
-export function App({ engine, history: historyStore, modelsDir, modelStore, readLog, saveImage }: AppProps) {
-  const [view, setView] = useState<'draw' | 'models'>('draw');
+export function App({ engine, history: historyStore, modelsDir, modelStore, loraStore, readLog, saveImage }: AppProps) {
+  const [view, setView] = useState<'draw' | 'models' | 'lora'>('draw');
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -45,6 +50,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
   const [history, setHistory] = useState<GeneratedImage[]>(() => store.load());
   const jobRef = useRef<GenerationJob | null>(null);
   const [loadError, setLoadError] = useState<EngineError | null>(null);
+  const [loras, setLoras] = useState<LoraFile[]>([]);
   const [engineLog, setEngineLog] = useState<string>('');
 
   const refreshModels = async () => {
@@ -83,6 +89,23 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     await refreshModels();
   };
 
+  const reloadLoras = useCallback(async () => {
+    // 讀不到 LoRA 清單時仍可正常畫圖
+    if (loraStore) setLoras(await loraStore.list().catch(() => []));
+  }, [loraStore]);
+
+  useEffect(() => {
+    void reloadLoras();
+  }, [reloadLoras]);
+
+  const afterLorasChanged = async () => {
+    await engine.refreshModels?.();
+    await reloadLoras();
+  };
+
+  const family = models.find((m) => m.id === params.modelId)?.family ?? 'unknown';
+  const reuse = (img: GeneratedImage) => setParams(img.params);
+
   const issues = useMemo(() => (caps ? validateParams(params, caps) : []), [params, caps]);
   const running = progress?.status === 'queued' || progress?.status === 'running';
 
@@ -92,7 +115,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     setError(null);
     setEngineLog('');
     setResults([]);
-    const job = engine.generate(params, setProgress);
+    const job = engine.generate({ ...params, loras: usableLoras(params.loras, loras, family) }, setProgress);
     jobRef.current = job;
     const result = await job.result;
     jobRef.current = null;
@@ -120,7 +143,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
       <header className="app-header">
         <h1>{t.appTitle}</h1>
         <span className={`badge badge-${engine.kind}`}>{t.engineBadge[engine.kind]}</span>
-        {modelStore && (
+        {(modelStore || loraStore) && (
           <nav className="tabs" aria-label={t.nav.label}>
             <button
               type="button"
@@ -129,13 +152,24 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
             >
               {t.nav.draw}
             </button>
-            <button
-              type="button"
-              aria-current={view === 'models' ? 'page' : undefined}
-              onClick={() => setView('models')}
-            >
-              {t.nav.models}
-            </button>
+            {modelStore && (
+              <button
+                type="button"
+                aria-current={view === 'models' ? 'page' : undefined}
+                onClick={() => setView('models')}
+              >
+                {t.nav.models}
+              </button>
+            )}
+            {loraStore && (
+              <button
+                type="button"
+                aria-current={view === 'lora' ? 'page' : undefined}
+                onClick={() => setView('lora')}
+              >
+                {t.lora.nav}
+              </button>
+            )}
           </nav>
         )}
       </header>
@@ -145,6 +179,15 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
           <section className="panel">
             <h2>{t.models.title}</h2>
             <ModelsPage store={modelStore} onChanged={() => void afterModelsChanged()} />
+          </section>
+        </main>
+      )}
+
+      {view === 'lora' && loraStore && (
+        <main className="single">
+          <section className="panel">
+            <h2>{t.lora.title}</h2>
+            <LoraPage store={loraStore} files={loras} onChanged={afterLorasChanged} />
           </section>
         </main>
       )}
@@ -195,6 +238,17 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
               running={running}
               onGenerate={start}
               onCancel={() => jobRef.current?.cancel()}
+              loraSlot={
+                loraStore && caps.lora ? (
+                  <LoraPicker
+                    files={loras}
+                    family={family}
+                    params={params}
+                    onChange={setParams}
+                    onManage={() => setView('lora')}
+                  />
+                ) : undefined
+              }
             />
           ) : (
             !loadError && <p>{t.progress.queued}</p>
@@ -220,7 +274,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
           <ImageGrid
             images={results}
             empty={t.results.empty}
-            onReuse={(img) => setParams(img.params)}
+            onReuse={reuse}
             onSave={saveImage}
           />
         </section>
@@ -238,7 +292,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
             images={history}
             empty={t.history.empty}
             small
-            onReuse={(img) => setParams(img.params)}
+            onReuse={reuse}
             onSave={saveImage}
           />
         </section>

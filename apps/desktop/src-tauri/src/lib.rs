@@ -2,11 +2,13 @@
 //!
 //! - 引擎管理（engine.rs）：啟動、監控、停止 stable-diffusion.cpp 的 sd-server
 //! - 模型管理（models.rs）：精選模型下載（續傳、SHA-256 驗證）、刪除
+//! - LoRA 管理（loras.rs）：匯入、列出、刪除
 //! - 圖片儲存（images.rs）：把生成的圖片存到「下載項目」
 //! - 之後加入：硬體偵測（CPU、記憶體、GPU、VRAM）
 
 mod engine;
 mod images;
+mod loras;
 mod models;
 
 use serde::Serialize;
@@ -45,7 +47,10 @@ pub fn run() {
             models::model_download,
             models::model_cancel,
             models::model_delete,
-            images::image_save
+            images::image_save,
+            loras::lora_import,
+            loras::lora_list,
+            loras::lora_delete
         ])
         .build(tauri::generate_context!())
         .expect("啟動桌面程式失敗")

@@ -56,6 +56,16 @@ describe('validateParams', () => {
   });
 });
 
+describe('LoRA', () => {
+  it('檢查強度範圍，並擋下不支援 LoRA 的引擎', () => {
+    const loras = [{ id: 'a.safetensors', strength: 0.8 }];
+    expect(validateParams({ ...valid, loras }, { ...caps, lora: true })).toEqual([]);
+    expect(validateParams({ ...valid, loras }, { ...caps, lora: false })[0]).toEqual({ field: 'loras', code: 'UNSUPPORTED' });
+    const tooStrong = [{ id: 'a.safetensors', strength: 3 }];
+    expect(validateParams({ ...valid, loras: tooStrong }, { ...caps, lora: true })[0]?.code).toBe('OUT_OF_RANGE');
+  });
+});
+
 describe('seeds', () => {
   it('keeps a fixed seed and randomises -1', () => {
     expect(resolveSeed(42)).toBe(42);

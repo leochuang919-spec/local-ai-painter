@@ -1,0 +1,11 @@
+.lora-picker { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; }
+.lora-picker legend { font-weight: 600; font-size: 0.95rem; padding: 0 4px; }
+.lora-picker p { margin: 0; }
+.lora-row { width: 100%; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.lora-row .check { word-break: break-all; }
+.lora-strength { width: 100%; display: flex; gap: 10px; align-items: center; }
+.lora-strength span { white-space: nowrap; }
+.lora-strength input { padding: 0; }
+.lora-page { display: flex; flex-direction: column; gap: 14px; }
+.lora-page > p { margin: 0; }
+.lora-import { display: flex; flex-direction: column; gap: 8px; border: 2px dashed var(--border); border-radius: 8px; padding: 16px; cursor: pointer; }

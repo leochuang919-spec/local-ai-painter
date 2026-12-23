@@ -25,6 +25,14 @@ export interface ModelInfo {
   license?: string;
 }
 
+/** LoRA：用一批圖片訓練出來的小檔案，教模型畫某個角色或畫風 */
+export interface LoraSelection {
+  /** 引擎的 loras 資料夾裡的檔名 */
+  id: string;
+  /** 套用強度，0 等於沒套用，1 是訓練時的強度 */
+  strength: number;
+}
+
 /** 引擎回報自己支援哪些功能，介面依此顯示或隱藏選項 */
 export interface EngineCapabilities {
   backend: ComputeBackend;
@@ -54,6 +62,8 @@ export interface GenerationParams {
   sampler: string;
   /** 一次生成幾張 */
   batchCount: number;
+  /** 要套用的 LoRA；省略代表不套用 */
+  loras?: LoraSelection[];
 }
 
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
@@ -141,6 +151,7 @@ export const LIMITS = {
   steps: { min: 1, max: 150 },
   cfgScale: { min: 1, max: 30 },
   seed: { min: -1, max: 2 ** 32 - 1 },
+  loraStrength: { min: 0, max: 2 },
 } as const;
 
 /** 檢查生成參數，回傳問題清單；清單為空代表參數正確 */
@@ -165,6 +176,12 @@ export function validateParams(p: GenerationParams, caps: EngineCapabilities): P
       issues.push({ field, code: 'OUT_OF_RANGE', min: caps.minSize, max: caps.maxSize });
     else if (v % caps.sizeMultiple !== 0)
       issues.push({ field, code: 'NOT_MULTIPLE', multiple: caps.sizeMultiple });
+  }
+
+  if (p.loras?.length) {
+    if (!caps.lora) issues.push({ field: 'loras', code: 'UNSUPPORTED' });
+    for (const l of p.loras)
+      range('loras', l.strength, LIMITS.loraStrength.min, LIMITS.loraStrength.max, false);
   }
 
   if (!caps.samplers.includes(p.sampler)) issues.push({ field: 'sampler', code: 'UNSUPPORTED' });
