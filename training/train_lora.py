@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -104,17 +105,28 @@ def download(url: str, dest: Path, sha256: str) -> None:
 def run(command: list[str], cwd: Path, log: Path, what: str) -> None:
     """執行指令：完整輸出寫入 log，畫面只顯示訓練進度；失敗時印出最後一段"""
     lines: list[str] = []
+    progress = False
+    # finetune/ 裡的程式會用到上一層的 library，要讓 Python 找得到
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(cwd), os.environ.get("PYTHONPATH")]))}
     with open(log, "a", encoding="utf-8") as f:
         process = subprocess.Popen(
-            command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
+            command,
+            cwd=cwd,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
         )
         for line in process.stdout:
             f.write(line)
             lines = [*lines[-39:], line]
             if line.startswith("steps:"):
+                progress = True
                 print("\r" + line.strip()[:110], end="", flush=True)
         code = process.wait()
-    print()
+    if progress:
+        print()
     if code != 0:
         print("".join(lines))
         raise TrainingError(f"{what}失敗。請把上面這段文字截圖回報。")
