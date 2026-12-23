@@ -76,6 +76,18 @@ export const zhTW = {
     importHint: '請選 .safetensors 檔。檔案只會複製到這台電腦，不會上傳。',
     imported: '已匯入「{name}」，到「繪圖」頁勾選就能使用。',
     empty: '還沒有匯入任何 LoRA。',
+    train: {
+      title: '用自己的圖片訓練',
+      intro: '訓練需要 NVIDIA 顯示卡，一般電腦跑不動，所以改借用 Google 的免費電腦（Google Colab），需要登入 Google 帳號。',
+      privacy: '注意：訓練用的圖片會上傳到 Google 的電腦，不再只留在你的電腦。不想外流的圖片請不要使用。',
+      steps: [
+        '準備 15 到 30 張同一個角色或同一種畫風的圖片，角度和背景盡量不同。',
+        '用瀏覽器打開下面的網址，照著畫面說明按 ▶、選圖片。',
+        '訓練完會自動下載一個 .safetensors 檔，回到這裡匯入。',
+      ],
+      copy: '複製網址',
+      copied: '已複製 ✓',
+    },
     size: '檔案大小 {mb} MB',
     trigger: '觸發詞：{trigger}',
     families: {

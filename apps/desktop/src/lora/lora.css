@@ -14,3 +14,4 @@
 /* 隱藏原生的選檔按鈕（文字語言由系統決定，可能是英文），改用上面的中文按鈕；仍可用鍵盤操作 */
 .lora-import input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; }
 .lora-import { position: relative; }
+.lora-page details a { word-break: break-all; }

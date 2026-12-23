@@ -298,4 +298,13 @@ mod tests {
         assert_eq!(percent_decode("%E6%88%91%20a.safetensors").unwrap(), "我 a.safetensors");
         assert!(percent_decode("%E6%8").is_err());
     }
+
+    /// 真的訓練出來的 LoRA：由「真實訓練測試」工作流程執行，需要 LAP_TRAINED_LORA（檔案路徑）
+    #[test]
+    #[ignore]
+    fn trained_lora_can_be_imported() {
+        let path = std::env::var("LAP_TRAINED_LORA").expect("LAP_TRAINED_LORA");
+        let info = import(&dir("trained"), "我的角色.safetensors", &fs::read(path).unwrap()).unwrap();
+        assert_eq!((info.family.as_str(), info.trigger.as_deref()), ("sd1", Some("mychar")));
+    }
 }

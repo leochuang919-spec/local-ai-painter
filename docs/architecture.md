@@ -47,3 +47,9 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
 - 生成時以 `GenerationParams.loras` 傳遞。sd-server 不解析提示詞裡的 `<lora:...>`，只接受請求的 `lora` 欄位。
 - 不適用目前模型的 LoRA 會提醒並略過，避免整張圖失敗。
 - `tests/real/lora.test.ts` 真的畫三張圖，確認套用 LoRA 會改變圖片、取消後恢復。
+
+## 訓練 LoRA（training/）
+- 本機訓練需要 NVIDIA 顯示卡，擁有者沒有，所以在 Google Colab 免費版訓練。Colab 禁止免費使用者以網頁介面為主要操作方式（例如 Gradio），因此做成筆記本表單，不架網頁。
+- `train_lora.py` 呼叫鎖定版本的 kohya-ss/sd-scripts：整理圖片 → 下載模型 → 自動標註（wd-vit-tagger-v3，Apache-2.0）→ 訓練。模型與標註工具都核對 SHA-256。
+- `train_lora.ipynb` 由 `build_notebook.py` 產生，不要直接修改。改了 `train_lora.py` 或 `catalog/models.json` 後要重新產生，測試會檢查。
+- `.github/workflows/training.yml` 用 CPU 真的訓練 20 步，再用引擎套用結果畫圖，並確認軟體能匯入。它無法測試 Colab 本身與顯示卡設定（fp16、AdamW8bit）。

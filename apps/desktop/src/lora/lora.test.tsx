@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +7,7 @@ import { DEFAULT_PARAMS } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { App } from '../App';
 import { memoryHistory } from '../history';
+import { TRAINING_URL } from './LoraPage';
 import { addTrigger, desktopLoraStore, MAX_LORA_BYTES, mockLoraStore } from './store';
 
 const setup = (store = mockLoraStore()) => {
@@ -63,6 +65,18 @@ describe('套用 LoRA', () => {
     await user.click(await screen.findByRole('button', { name: 'LoRA' }));
     await user.upload(screen.getByLabelText(/匯入 LoRA 檔案/), new File(['x'], 'a.safetensors'));
     expect(await screen.findByRole('alert')).toHaveTextContent('這個檔案不是 LoRA');
+  });
+});
+
+describe('用自己的圖片訓練', () => {
+  it('說明圖片會上傳，並提供存在的訓練筆記本網址', async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole('button', { name: 'LoRA' }));
+    await user.click(screen.getByText('用自己的圖片訓練'));
+    expect(screen.getByText(/會上傳到 Google/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '複製網址' }));
+    expect(await navigator.clipboard.readText()).toBe(TRAINING_URL);
+    expect(existsSync(TRAINING_URL.split('/blob/main/')[1]!)).toBe(true);
   });
 });
 

@@ -1,0 +1,111 @@
+name: 真實訓練測試（CPU）
+
+# 用 training/train_lora.py（Colab 筆記本裡的同一份程式）真的訓練一個 LoRA，
+# 再用軟體的繪圖引擎套用它畫圖，確認「丟圖片訓練 → 匯入 → 畫圖」整條路是通的。
+# 只訓練少少幾步，目的是確認流程能用，不是評估畫得像不像。
+
+on:
+  pull_request:
+    paths:
+      - 'training/**'
+      - 'engines/**'
+      - 'catalog/**'
+      - 'tests/real/trained-lora.test.ts'
+      - 'apps/desktop/src-tauri/src/loras.rs'
+      - '.github/workflows/training.yml'
+  schedule:
+    - cron: '0 19 * * 1' # 每週二台灣時間凌晨 3 點：提早發現外部套件或下載來源失效
+  workflow_dispatch:
+
+concurrency:
+  group: training-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      WORK: ${{ github.workspace }}/.training
+      MODELS_DIR: ${{ github.workspace }}/.models
+      ENGINE_DIR: ${{ github.workspace }}/.engine
+      OUTPUT_DIR: ${{ github.workspace }}/test-output
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13' # 和 Colab 相同
+      - name: 安裝 PyTorch（CPU 版）
+        run: pip install pillow torch torchvision --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+      - name: 快速測試與筆記本檢查
+        run: python -m unittest discover training
+
+      - name: 取得標註工具的 SHA-256（填入後移除）
+        run: |
+          for f in model.onnx selected_tags.csv; do
+            curl -sfL "https://huggingface.co/SmilingWolf/wd-vit-tagger-v3/resolve/7f6b584d0bd3f55c4531f14ba3d4761b2bccdc0f/$f" | sha256sum
+          done
+      - name: 產生測試圖片
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          out = Path("test-images"); out.mkdir()
+          for i in range(6):
+              im = Image.new("RGB", (320 + 32 * i, 320), (40 * i, 120, 220 - 30 * i))
+              ImageDraw.Draw(im).ellipse((60 + 10 * i, 60, 240, 240), fill=(250, 200, 40 * i))
+              im.save(out / f"{i}.png")
+          PY
+
+      - name: 真的訓練一個 LoRA
+        run: |
+          python training/train_lora.py --cpu --images test-images --name 測試角色 --trigger mychar \
+            --base counterfeit-v25 --steps 20 --resolution 256 --work "$WORK" \
+            || { tail -150 "$WORK/training.log"; exit 1; }
+          cat "$WORK"/run-1/images/*.txt
+          mkdir -p "$MODELS_DIR/checkpoints" "$MODELS_DIR/loras" "$OUTPUT_DIR"
+          mv "$WORK"/models/*.safetensors "$MODELS_DIR/checkpoints/"
+          cp "$WORK/run-1/output/測試角色.safetensors" "$MODELS_DIR/loras/"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 下載繪圖引擎
+        run: node scripts/fetch-engine.mjs linux-x64-cpu "$ENGINE_DIR"
+      - name: 套用訓練結果畫圖
+        run: |
+          openssl rand -hex 16 > "$RUNNER_TEMP/api-key"
+          export SD_API_KEY=$(cat "$RUNNER_TEMP/api-key")
+          (cd "$ENGINE_DIR" && LD_LIBRARY_PATH="$ENGINE_DIR" nohup ./sd-server --listen-ip 127.0.0.1 --listen-port 7860 \
+            --model-dir "$MODELS_DIR" --api-key-file "$RUNNER_TEMP/api-key" > "$OUTPUT_DIR/sd-server.log" 2>&1 &)
+          for i in $(seq 1 60); do
+            curl -sf -H "Authorization: Bearer $SD_API_KEY" http://127.0.0.1:7860/sdcpp/v1/capabilities > /dev/null && break
+            sleep 1
+          done
+          TRAINED_LORA=測試角色.safetensors SD_SERVER_URL=http://127.0.0.1:7860 \
+            npx vitest run -c vitest.real.config.ts tests/real/trained-lora.test.ts || { tail -50 "$OUTPUT_DIR/sd-server.log"; exit 1; }
+
+      - name: 安裝桌面後端需要的系統套件
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: 軟體能匯入訓練結果，並讀出觸發詞
+        run: |
+          npm run build:web
+          cd apps/desktop/src-tauri
+          LAP_TRAINED_LORA="$MODELS_DIR/loras/測試角色.safetensors" cargo test --locked -- --ignored trained_lora
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: training-output
+          path: |
+            test-output/
+            .training/training.log

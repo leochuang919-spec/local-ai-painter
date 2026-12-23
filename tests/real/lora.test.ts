@@ -5,10 +5,9 @@
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PARAMS, type LoraSelection } from '@lap/engine-api';
 import { SdCppEngine } from '@lap/sdcpp-engine';
+import { difference, draw } from './lora-helpers';
 
 const url = process.env.SD_SERVER_URL;
 const modelsDir = process.env.MODELS_DIR;
@@ -68,30 +67,11 @@ describe.runIf(Boolean(url && modelsDir))('套用 LoRA 真實出圖', () => {
       const model = (await engine.listModels()).find((m) => m.family === 'sd1');
       expect(model).toBeDefined();
 
-      const draw = async (name: string, loras: LoraSelection[]) => {
-        const result = await engine.generate({
-          ...DEFAULT_PARAMS,
-          modelId: model!.id,
-          prompt: 'a watercolor painting of a small seaside town at sunset',
-          seed: 42,
-          steps: 4,
-          width: 256,
-          height: 256,
-          loras,
-        }).result;
-        expect(result.error, JSON.stringify(result.error)).toBeUndefined();
-        const buf = Buffer.from(result.images[0]!.dataUrl.split(',')[1]!, 'base64');
-        const dir = process.env.OUTPUT_DIR ?? 'test-output';
-        await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, `lora-${name}.png`), buf);
-        return PNG.sync.read(buf).data;
-      };
-      const difference = (a: Buffer, b: Buffer) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]!), 0) / a.length;
-
-      const before = await draw('off', []);
-      const applied = await draw('on', [{ id: file, strength: 1 }]);
-      const after = await draw('off-again', []);
-      console.log(`套用 LoRA 後平均每個像素差 ${difference(before, applied).toFixed(2)}，取消後差 ${difference(before, after).toFixed(2)}`);
+      const prompt = 'a watercolor painting of a small seaside town at sunset';
+      const before = await draw(engine, model!.id, 'lora-off', prompt, []);
+      const applied = await draw(engine, model!.id, 'lora-on', prompt, [{ id: file, strength: 1 }]);
+      const after = await draw(engine, model!.id, 'lora-off-again', prompt, []);
+      console.log(`套用 LoRA 後平均每個顏色值差 ${difference(before, applied).toFixed(2)}，取消後差 ${difference(before, after).toFixed(2)}`);
       expect(difference(before, applied)).toBeGreaterThan(3);
       expect(difference(before, after)).toBeLessThan(0.5);
     } finally {
