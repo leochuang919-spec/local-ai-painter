@@ -41,11 +41,6 @@ jobs:
       - name: 快速測試與筆記本檢查
         run: python -m unittest discover training
 
-      - name: 取得標註工具的 SHA-256（填入後移除）
-        run: |
-          for f in model.onnx selected_tags.csv; do
-            curl -sfL "https://huggingface.co/SmilingWolf/wd-vit-tagger-v3/resolve/7f6b584d0bd3f55c4531f14ba3d4761b2bccdc0f/$f" | sha256sum
-          done
       - name: 產生測試圖片
         run: |
           python - <<'PY'
@@ -106,6 +101,7 @@ jobs:
         if: always()
         with:
           name: training-output
+          include-hidden-files: true
           path: |
             test-output/
             .training/training.log

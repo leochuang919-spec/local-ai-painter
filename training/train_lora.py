@@ -24,8 +24,8 @@ SD_SCRIPTS_COMMIT = "88ff6b5391e89822d0463df8769591273d0d28b1"  # v0.13.1
 TAGGER_REPO = "SmilingWolf/wd-vit-tagger-v3"
 TAGGER_URL = f"https://huggingface.co/{TAGGER_REPO}/resolve/7f6b584d0bd3f55c4531f14ba3d4761b2bccdc0f/"
 TAGGER_FILES = {
-    "model.onnx": "",
-    "selected_tags.csv": "",
+    "model.onnx": "35f23693620b668f4d53fd3c62bf65e40af739bc52c7eb0fbc49258b58d065b6",
+    "selected_tags.csv": "298633d94d0031d2081c0893f29c82eab7f0df00b08483ba8f29d1e979441217",
 }
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
