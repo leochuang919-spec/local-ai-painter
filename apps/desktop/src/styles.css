@@ -25,6 +25,8 @@
 }
 
 * { box-sizing: border-box; }
+/* .layout 的 display: grid 會蓋掉瀏覽器對 hidden 的預設樣式 */
+[hidden] { display: none !important; }
 body { margin: 0; }
 h1 { font-size: 1.25rem; margin: 0; }
 h2 { font-size: 1.05rem; margin: 0 0 12px; }
