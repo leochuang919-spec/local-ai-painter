@@ -1,6 +1,7 @@
 import type { EngineAdapter, EngineErrorCode, GeneratedImage, ModelInfo } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
+import { desktopLoraStore, mockLoraStore, type LoraBridge, type LoraStore } from '../lora/store';
 import { CATALOG } from '../models/catalog';
 import { desktopModelStore, mockModelStore, type ModelStore } from '../models/store';
 
@@ -40,7 +41,7 @@ export interface EngineInfo {
 }
 
 export interface DesktopBridge {
-  invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+  invoke: LoraBridge['invoke'];
   listen<T>(event: string, handler: (e: { payload: T }) => void): Promise<() => void>;
   fetch: FetchLike;
 }
@@ -51,6 +52,7 @@ export type EngineResolution =
       engine: EngineAdapter;
       modelsDir?: string;
       modelStore?: ModelStore;
+      loraStore?: LoraStore;
       /** 讀取引擎紀錄（出錯時顯示） */
       readLog?: () => Promise<string>;
       /** 把圖片存到「下載項目」，回傳完整路徑 */
@@ -90,6 +92,7 @@ export async function resolveEngine(
         fresh ? undefined : CATALOG.map((m) => ({ id: m.file, name: m.file, family: m.family, sizeBytes: m.sizeBytes, license: m.license })),
       ),
       modelStore: mockModelStore(fresh ? { installed: [] } : {}),
+      loraStore: mockLoraStore(),
     };
   }
   try {
@@ -104,6 +107,7 @@ export async function resolveEngine(
       }),
       modelsDir: info.modelsDir,
       modelStore: desktopModelStore(bridge),
+      loraStore: desktopLoraStore(bridge),
       readLog: () => bridge.invoke<string>('engine_log'),
       saveImage: (img) => bridge.invoke<string>('image_save', { dataUrl: img.dataUrl, seed: img.seed }),
     };

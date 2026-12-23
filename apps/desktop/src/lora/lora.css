@@ -1,0 +1,17 @@
+.lora-picker { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; }
+.lora-picker legend { font-weight: 600; font-size: 0.95rem; padding: 0 4px; }
+.lora-picker p { margin: 0; }
+.lora-row { width: 100%; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.lora-row .check { word-break: break-all; }
+.lora-strength { width: 100%; display: flex; gap: 10px; align-items: center; }
+.lora-strength span { white-space: nowrap; }
+.lora-strength input { padding: 0; }
+.lora-page { display: flex; flex-direction: column; gap: 14px; }
+.lora-page > p { margin: 0; }
+.lora-import { display: flex; flex-direction: column; gap: 8px; border: 2px dashed var(--border); border-radius: 8px; padding: 16px; cursor: pointer; }
+.lora-import:focus-within { outline: 2px solid var(--accent); }
+.lora-import strong { align-self: flex-start; background: var(--accent); color: var(--on-accent); border-radius: 8px; padding: 10px 16px; }
+/* 隱藏原生的選檔按鈕（文字語言由系統決定，可能是英文），改用上面的中文按鈕；仍可用鍵盤操作 */
+.lora-import input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; }
+.lora-import { position: relative; }
+.lora-page details a { word-break: break-all; }

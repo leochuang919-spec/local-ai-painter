@@ -21,6 +21,7 @@
 - `npm run dev:mock`：在瀏覽器以模擬引擎開啟介面（`?delay=200`、`?fail=OUT_OF_MEMORY` 可測試慢速與錯誤）
 - `npm run build:web`：建置網頁
 - `cd apps/desktop/src-tauri && cargo test`：Rust 測試（需先 `npm run build:web`）
+- `python training/build_notebook.py`：修改 `training/train_lora.py` 或模型清單後，重新產生 Colab 訓練筆記本（測試：`python -m unittest discover training`，需要 Pillow）
 - `npm run test:real`：真實出圖測試，需要啟動中的 sd-server（見 `.github/workflows/real-generation.yml`；雲端開發環境無法下載模型，交給 GitHub Actions）
 
 ## 規則

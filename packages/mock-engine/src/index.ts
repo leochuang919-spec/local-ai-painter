@@ -60,7 +60,7 @@ export const MOCK_CAPABILITIES: EngineCapabilities = {
   txt2img: true,
   img2img: false,
   inpaint: false,
-  lora: false,
+  lora: true,
   upscale: false,
   samplers: ['euler_a', 'euler', 'dpm++2m', 'lcm'],
   maxBatchCount: 8,
@@ -90,7 +90,8 @@ function truncate(s: string, n: number): string {
 /** 產生測試圖片：以種子與提示詞決定顏色，並印出主要參數 */
 export function renderMockImage(params: GenerationParams, seed: number): string {
   const { width: w, height: h } = params;
-  const hv = hash32(`${seed}|${params.prompt}|${params.negativePrompt}`);
+  const loras = params.loras?.length ? `|${JSON.stringify(params.loras)}` : '';
+  const hv = hash32(`${seed}|${params.prompt}|${params.negativePrompt}${loras}`);
   const hue1 = hv % 360;
   const hue2 = (hue1 + 40 + ((hv >>> 9) % 140)) % 360;
   const cx = 20 + ((hv >>> 3) % 60);
@@ -103,6 +104,7 @@ export function renderMockImage(params: GenerationParams, seed: number): string 
     `提示詞：${truncate(params.prompt, 28)}`,
     `種子 ${seed}　步數 ${params.steps}　CFG ${params.cfgScale}`,
     `${w}×${h}　${params.sampler}`,
+    ...(params.loras ?? []).map((l) => `LoRA ${truncate(l.id, 24)} × ${l.strength}`),
   ];
   const text = lines
     .map(
