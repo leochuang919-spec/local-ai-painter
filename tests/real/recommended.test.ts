@@ -1,5 +1,5 @@
 /**
- * 精選模型的「建議設定」真實出圖測試：用模型卡上寫的建議設定，真的畫一張 512×512 的圖。
+ * 精選模型的「建議設定」與「畫風」真實出圖測試：和介面一樣自動補上畫質詞與畫風詞，每種畫風真的畫一張圖。
  * 由 GitHub Actions 執行（.github/workflows/real-generation.yml 的 recommended 工作），需要環境變數：
  *   SD_SERVER_URL  例如 http://127.0.0.1:7860
  *   SD_API_KEY     伺服器的 API 金鑰
@@ -12,6 +12,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PARAMS } from '@lap/engine-api';
 import { SdCppEngine } from '@lap/sdcpp-engine';
+import { composePrompt, type StyleId } from '../../apps/desktop/src/draw/prompt';
 import catalog from '../../catalog/models.json';
 
 interface Entry {
@@ -35,7 +36,7 @@ const id = process.env.REAL_MODEL_ID;
 describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => {
   const engine = new SdCppEngine({ baseUrl: url ?? '', apiKey: process.env.SD_API_KEY, pollIntervalMs: 2000 });
 
-  it('用建議設定畫出一張色彩正常的圖', { timeout: 40 * 60_000 }, async () => {
+  it.each<StyleId>(['glow', 'sunset'])('用建議設定與畫風 %s 畫出一張色彩正常的圖', { timeout: 40 * 60_000 }, async (styleId) => {
     const entry = (catalog.models as Entry[]).find((m) => m.id === id);
     expect(entry, `catalog 沒有 ${id}`).toBeDefined();
     const r = entry!.recommended;
@@ -51,7 +52,10 @@ describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => 
     const result = await engine.generate({
       ...DEFAULT_PARAMS,
       modelId: model!.id,
-      prompt: `${r!.promptPrefix}1girl, long hair, school uniform, smile, cherry blossoms, outdoors, blue sky`,
+      prompt: composePrompt(
+        { prompt: '1girl, solo, long hair, silver hair, green eyes, white dress, smile, upper body, flower field', styleId, autoQuality: true },
+        r,
+      ),
       negativePrompt: r!.negativePrompt,
       seed: 42,
       steps: r!.steps,
@@ -86,7 +90,7 @@ describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => 
     const std = Math.sqrt(sumSq / n - mean * mean);
     const saturation = sat / n;
     console.log(
-      `${id}：${seconds} 秒，平均亮度 ${mean.toFixed(1)}，標準差 ${std.toFixed(1)}，平均飽和度 ${saturation.toFixed(3)}`,
+      `${id}（${styleId}）：${seconds} 秒，平均亮度 ${mean.toFixed(1)}，標準差 ${std.toFixed(1)}，平均飽和度 ${saturation.toFixed(3)}`,
     );
     expect(mean).toBeGreaterThan(5);
     expect(std).toBeGreaterThan(10);
@@ -94,9 +98,9 @@ describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => 
 
     const dir = process.env.OUTPUT_DIR ?? 'test-output';
     await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, `${id}-seed42.png`), buf);
+    await writeFile(join(dir, `${id}-${styleId}-seed42.png`), buf);
     await writeFile(
-      join(dir, `${id}.json`),
+      join(dir, `${id}-${styleId}.json`),
       JSON.stringify({ seconds: Number(seconds), mean, std, saturation, model: model!.name }, null, 2),
     );
   });
