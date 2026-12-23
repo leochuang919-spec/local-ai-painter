@@ -30,6 +30,8 @@ export interface MockEngineOptions {
   /** 注入錯誤：在第 failAtStep 步（預設第 1 步）失敗 */
   failWith?: EngineErrorCode;
   failAtStep?: number;
+  /** 模型清單，預設為 MOCK_MODELS */
+  models?: ModelInfo[];
   /** 隨機數來源，測試時可固定 */
   random?: () => number;
   /** 產生時間戳記，測試時可固定 */
@@ -137,6 +139,7 @@ export class MockEngine implements EngineAdapter {
       failAtStep: options.failAtStep ?? 1,
       random: options.random ?? Math.random,
       now: options.now ?? (() => new Date()),
+      models: options.models ?? MOCK_MODELS,
       failWith: options.failWith,
     };
   }
@@ -146,7 +149,7 @@ export class MockEngine implements EngineAdapter {
   }
 
   async listModels(): Promise<ModelInfo[]> {
-    return structuredClone(MOCK_MODELS);
+    return structuredClone(this.opts.models);
   }
 
   generate(params: GenerationParams, onProgress?: (p: JobProgress) => void): GenerationJob {
@@ -173,7 +176,7 @@ export class MockEngine implements EngineAdapter {
           error: { code: 'INVALID_PARAMS', detail: JSON.stringify(issues) },
         };
       }
-      if (!MOCK_MODELS.some((m) => m.id === params.modelId)) {
+      if (!this.opts.models.some((m) => m.id === params.modelId)) {
         return { jobId, status: 'failed', images: [], error: { code: 'MODEL_NOT_FOUND' } };
       }
 

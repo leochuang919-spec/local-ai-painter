@@ -1,4 +1,4 @@
-import type { GeneratedImage } from '@lap/engine-api';
+import type { DrawnImage } from './draw/prompt';
 
 /**
  * 生成歷史紀錄。
@@ -9,8 +9,8 @@ const KEY = 'lap.history.v1';
 export const HISTORY_LIMIT = 50;
 
 export interface HistoryStore {
-  load(): GeneratedImage[];
-  save(items: GeneratedImage[]): void;
+  load(): DrawnImage[];
+  save(items: DrawnImage[]): void;
 }
 
 export function localHistory(storage: Storage | undefined = globalThis.localStorage): HistoryStore {
@@ -19,22 +19,26 @@ export function localHistory(storage: Storage | undefined = globalThis.localStor
       try {
         const raw = storage?.getItem(KEY);
         const parsed: unknown = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? (parsed as GeneratedImage[]) : [];
+        return Array.isArray(parsed) ? (parsed as DrawnImage[]) : [];
       } catch {
         return [];
       }
     },
     save(items) {
-      try {
-        storage?.setItem(KEY, JSON.stringify(items.slice(0, HISTORY_LIMIT)));
-      } catch {
-        // 空間不足時略過，不影響生成
+      // 空間不足時從最舊的開始捨棄，確保新畫好的圖一定留得住
+      for (let keep = Math.min(items.length, HISTORY_LIMIT); keep >= 0; keep--) {
+        try {
+          storage?.setItem(KEY, JSON.stringify(items.slice(0, keep)));
+          return;
+        } catch {
+          // 再少留一張試試
+        }
       }
     },
   };
 }
 
-export function memoryHistory(initial: GeneratedImage[] = []): HistoryStore {
+export function memoryHistory(initial: DrawnImage[] = []): HistoryStore {
   let items = initial;
   return {
     load: () => items,

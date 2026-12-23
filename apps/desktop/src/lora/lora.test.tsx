@@ -28,7 +28,7 @@ describe('套用 LoRA', () => {
     await user.click(screen.getByRole('button', { name: '開始生成' }));
     await screen.findByText('完成！');
     expect(generate.mock.calls[0]![0]).toMatchObject({
-      prompt: 'mychar, 1girl',
+      prompt: expect.stringContaining('mychar, 1girl'),
       loras: [{ id: 'mock-character.safetensors', strength: 0.8 }],
     });
   });
@@ -38,7 +38,7 @@ describe('套用 LoRA', () => {
     await user.type(await screen.findByLabelText('提示詞'), 'x');
     expect(await screen.findByLabelText('模擬 SDXL 畫風')).toBeDisabled();
     await user.click(screen.getByLabelText('模擬角色'));
-    await user.selectOptions(screen.getByLabelText('模型'), 'mock-sdxl');
+    await user.click(screen.getByRole('button', { name: '模擬 SDXL' }));
     expect(screen.getByText(/生成時會略過/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '開始生成' }));
     await screen.findByText('完成！');

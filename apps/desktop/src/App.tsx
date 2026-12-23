@@ -5,22 +5,37 @@ import {
   type EngineAdapter,
   type EngineCapabilities,
   type EngineError,
-  type GeneratedImage,
   type GenerationJob,
   type GenerationParams,
   type JobProgress,
   type ModelInfo,
 } from '@lap/engine-api';
-import { GenerateForm } from './components/GenerateForm';
+import { GenerateForm, SIZE_PRESETS } from './components/GenerateForm';
+import { Icon } from './components/Icon';
+import { ImageGrid } from './components/ImageGrid';
 import { ProgressBar } from './components/ProgressBar';
-import { ImageGrid, type SaveImage } from './components/ImageGrid';
+import { RecentStrip } from './components/RecentStrip';
+import type { SaveImage } from './components/SaveButton';
+import { SettingsPanel } from './components/SettingsPanel';
+import { Viewer } from './components/Viewer';
+import {
+  applyModel,
+  catalogFor,
+  composePrompt,
+  DEFAULT_STYLE,
+  STYLE_PRESETS,
+  type DrawnImage,
+  type PromptInput,
+  type StyleId,
+} from './draw/prompt';
 import { localHistory, type HistoryStore } from './history';
-import { zhTW as t } from './i18n/zh-TW';
+import { issuesByField, zhTW as t } from './i18n/zh-TW';
 import { LoraPage } from './lora/LoraPage';
 import { LoraPicker } from './lora/LoraPicker';
 import { usableLoras, type LoraFile, type LoraStore } from './lora/store';
 import { ModelsPage } from './models/ModelsPage';
 import type { ModelStore } from './models/store';
+import { loadPrefs, savePrefs } from './prefs';
 
 export interface AppProps {
   engine: EngineAdapter;
@@ -37,27 +52,55 @@ export interface AppProps {
   saveImage?: SaveImage;
 }
 
+type View = 'draw' | 'models' | 'lora' | 'history';
+
+/** 第一次使用時選哪個模型：有建議設定的動漫模型優先 */
+function pickModel(models: ModelInfo[]): ModelInfo | undefined {
+  const saved = loadPrefs().modelId;
+  return models.find((m) => m.id === saved) ?? models.find((m) => catalogFor(m)?.recommended) ?? models[0];
+}
+
+function initialStyle(): StyleId {
+  const saved = loadPrefs().styleId;
+  return STYLE_PRESETS.some((s) => s.id === saved) ? saved! : DEFAULT_STYLE;
+}
+
 export function App({ engine, history: historyStore, modelsDir, modelStore, loraStore, readLog, saveImage }: AppProps) {
-  const [view, setView] = useState<'draw' | 'models' | 'lora'>('draw');
+  const [view, setView] = useState<View>('draw');
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [params, setParams] = useState<GenerationParams>({ ...DEFAULT_PARAMS, modelId: '' });
+  const [styleId, setStyleId] = useState<StyleId>(initialStyle);
+  const [autoQuality, setAutoQuality] = useState(() => loadPrefs().autoQuality ?? true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [progress, setProgress] = useState<JobProgress | null>(null);
   const [error, setError] = useState<EngineError | null>(null);
-  const [results, setResults] = useState<GeneratedImage[]>([]);
-  const [history, setHistory] = useState<GeneratedImage[]>(() => store.load());
+  const [history, setHistory] = useState<DrawnImage[]>(() => store.load());
+  const [current, setCurrent] = useState<DrawnImage | null>(() => history[0] ?? null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const stageRef = useRef<HTMLElement>(null);
   const jobRef = useRef<GenerationJob | null>(null);
   const [loadError, setLoadError] = useState<EngineError | null>(null);
   const [loras, setLoras] = useState<LoraFile[]>([]);
   const [engineLog, setEngineLog] = useState<string>('');
 
+  /** 換模型並套用它的建議設定 */
+  const withModel = (p: GenerationParams, next: ModelInfo, list: ModelInfo[], samplers: string[]) => {
+    const size = SIZE_PRESETS[next.family][0]!;
+    return applyModel(p, next, list.find((m) => m.id === p.modelId), size, samplers);
+  };
+
   const refreshModels = async () => {
     try {
       const m = await engine.listModels();
       setModels(m);
-      setParams((p) => (m.some((x) => x.id === p.modelId) ? p : { ...p, modelId: m[0]?.id ?? '' }));
+      setParams((p) => {
+        if (m.some((x) => x.id === p.modelId)) return p;
+        const next = pickModel(m);
+        return next ? withModel(p, next, models, caps?.samplers ?? []) : { ...p, modelId: '' };
+      });
     } catch (e) {
       setLoadError(toEngineError(e));
     }
@@ -70,7 +113,10 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, lora
         if (!alive) return;
         setCaps(c);
         setModels(m);
-        setParams((p) => (p.modelId ? p : { ...p, modelId: m[0]?.id ?? '' }));
+        setParams((p) => {
+          const next = pickModel(m);
+          return p.modelId || !next ? p : withModel(p, next, m, c.samplers);
+        });
       },
       (e: unknown) => alive && setLoadError(toEngineError(e)),
     );
@@ -103,19 +149,47 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, lora
     await reloadLoras();
   };
 
-  const family = models.find((m) => m.id === params.modelId)?.family ?? 'unknown';
-  const reuse = (img: GeneratedImage) => setParams(img.params);
-
   const issues = useMemo(() => (caps ? validateParams(params, caps) : []), [params, caps]);
+  const errors = submitted ? issuesByField(issues) : {};
   const running = progress?.status === 'queued' || progress?.status === 'running';
+  const model = models.find((m) => m.id === params.modelId);
+  const family = model?.family ?? 'unknown';
+
+  const chooseModel = (id: string) => {
+    const next = models.find((m) => m.id === id);
+    if (!next || !caps) return;
+    setParams((p) => withModel(p, next, models, caps.samplers));
+    savePrefs({ modelId: id });
+  };
+
+  const chooseStyle = (id: StyleId) => {
+    setStyleId(id);
+    savePrefs({ styleId: id });
+  };
+
+  const changeAutoQuality = (v: boolean) => {
+    setAutoQuality(v);
+    savePrefs({ autoQuality: v });
+  };
 
   const start = async () => {
     setSubmitted(true);
-    if (!caps || issues.length > 0 || running) return;
+    if (!caps || running) return;
+    if (issues.length > 0) {
+      if (issues.some((i) => ['steps', 'cfgScale', 'seed', 'sampler'].includes(i.field))) setSettingsOpen(true);
+      return;
+    }
     setError(null);
     setEngineLog('');
-    setResults([]);
-    const job = engine.generate({ ...params, loras: usableLoras(params.loras, loras, family) }, setProgress);
+    setSettingsOpen(false);
+    // 手機版生成按鈕在最下面，捲回大圖才看得到進度
+    stageRef.current?.scrollIntoView?.({ block: 'nearest' });
+    const input: PromptInput = { prompt: params.prompt, styleId, autoQuality };
+    const prompt = composePrompt(input, catalogFor(model)?.recommended);
+    const job = engine.generate(
+      { ...params, prompt, loras: usableLoras(params.loras, loras, family) },
+      setProgress,
+    );
     jobRef.current = job;
     const result = await job.result;
     jobRef.current = null;
@@ -124,76 +198,125 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, lora
       if (readLog) setEngineLog(await readLog().catch((e: unknown) => String(e)));
     }
     if (result.images.length > 0) {
-      setResults(result.images);
+      const images: DrawnImage[] = result.images.map((img) => ({ ...img, input }));
+      setCurrent(images[0]!);
       setHistory((prev) => {
-        const next = [...result.images, ...prev];
+        const next = [...images, ...prev];
         store.save(next);
         return next;
       });
     }
   };
 
+  const open = (img: DrawnImage) => {
+    setCurrent(img);
+    setView('draw');
+  };
+
+  const reuse = (img: DrawnImage) => {
+    // 舊紀錄沒有分開保存，提示詞已經是完整的，所以不再自動加詞
+    const input = img.input ?? { prompt: img.params.prompt, styleId: 'none', autoQuality: false };
+    setParams((p) => ({
+      ...img.params,
+      prompt: input.prompt,
+      // 那張圖用的模型已經刪除時，沿用目前的模型
+      modelId: models.some((m) => m.id === img.params.modelId) ? img.params.modelId : p.modelId,
+    }));
+    setStyleId(input.styleId);
+    setAutoQuality(input.autoQuality);
+    open(img);
+  };
+
   const clearHistory = () => {
+    setConfirmClear(false);
     setHistory([]);
+    setCurrent(null);
     store.save([]);
   };
+
+  const tabs: View[] = [
+    'draw',
+    ...(modelStore ? (['models'] as const) : []),
+    ...(loraStore ? (['lora'] as const) : []),
+    'history',
+  ];
 
   return (
     <div className="app">
       <header className="app-header">
         <h1>{t.appTitle}</h1>
         <span className={`badge badge-${engine.kind}`}>{t.engineBadge[engine.kind]}</span>
-        {(modelStore || loraStore) && (
-          <nav className="tabs" aria-label={t.nav.label}>
-            <button
-              type="button"
-              aria-current={view === 'draw' ? 'page' : undefined}
-              onClick={() => setView('draw')}
-            >
-              {t.nav.draw}
+        <nav className="tabs" aria-label={t.nav.label}>
+          {tabs.map((v) => (
+            <button key={v} type="button" aria-current={view === v ? 'page' : undefined} onClick={() => setView(v)}>
+              {t.nav[v]}
             </button>
-            {modelStore && (
-              <button
-                type="button"
-                aria-current={view === 'models' ? 'page' : undefined}
-                onClick={() => setView('models')}
-              >
-                {t.nav.models}
-              </button>
-            )}
-            {loraStore && (
-              <button
-                type="button"
-                aria-current={view === 'lora' ? 'page' : undefined}
-                onClick={() => setView('lora')}
-              >
-                {t.lora.nav}
-              </button>
-            )}
-          </nav>
-        )}
+          ))}
+        </nav>
       </header>
 
       {view === 'models' && modelStore && (
         <main className="single">
-          <section className="panel">
-            <h2>{t.models.title}</h2>
-            <ModelsPage store={modelStore} onChanged={() => void afterModelsChanged()} />
-          </section>
+          <h2>{t.models.title}</h2>
+          <ModelsPage store={modelStore} onChanged={() => void afterModelsChanged()} />
         </main>
       )}
 
       {view === 'lora' && loraStore && (
         <main className="single">
-          <section className="panel">
-            <h2>{t.lora.title}</h2>
-            <LoraPage store={loraStore} files={loras} onChanged={afterLorasChanged} />
-          </section>
+          <h2>{t.lora.title}</h2>
+          <LoraPage store={loraStore} files={loras} onChanged={afterLorasChanged} />
         </main>
       )}
 
-      <main className="layout" hidden={view !== 'draw'}>
-        <section className="panel">
+      {view === 'history' && (
+        <main className="single wide">
+          <div className="row-between">
+            <h2>{t.history.title}</h2>
+            {history.length > 0 && !confirmClear && (
+              <button type="button" className="link" onClick={() => setConfirmClear(true)}>
+                {t.history.clear}
+              </button>
+            )}
+          </div>
+          {confirmClear && (
+            <div className="notice row">
+              <span>{t.history.clearConfirm}</span>
+              <button type="button" className="danger small-btn" onClick={clearHistory}>
+                {t.history.clearYes}
+              </button>
+              <button type="button" className="secondary small-btn" onClick={() => setConfirmClear(false)}>
+                {t.history.clearNo}
+              </button>
+            </div>
+          )}
+          {history.length > 0 && <p className="muted small">{t.history.note}</p>}
+          <ImageGrid images={history} empty={t.history.empty} onOpen={open} onReuse={reuse} onSave={saveImage} />
+        </main>
+      )}
+
+      <main className="draw" hidden={view !== 'draw'}>
+        <RecentStrip images={history} selected={current} onSelect={setCurrent} onHistory={() => setView('history')} />
+
+        <section ref={stageRef} className="stage" aria-label={t.results.title}>
+          {progress && <ProgressBar progress={progress} />}
+          {error && (
+            <>
+              <p role="alert" className="error">
+                {t.errors[error.code]}
+              </p>
+              {(error.detail || engineLog) && (
+                <details>
+                  <summary>{t.startup.details}</summary>
+                  <pre className="log">{[error.detail, engineLog].filter(Boolean).join('\n\n')}</pre>
+                </details>
+              )}
+            </>
+          )}
+          <Viewer image={current} onReuse={reuse} onSave={saveImage} />
+        </section>
+
+        <div className="controls">
           {loadError && (
             <>
               <p role="alert" className="error">
@@ -230,14 +353,14 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, lora
           )}
           {caps ? (
             <GenerateForm
-              caps={caps}
               models={models}
               params={params}
               onChange={setParams}
-              issues={submitted ? issues : []}
-              running={running}
-              onGenerate={start}
-              onCancel={() => jobRef.current?.cancel()}
+              onModel={chooseModel}
+              styleId={styleId}
+              onStyle={chooseStyle}
+              errors={errors}
+              onDownloadModels={modelStore && (() => setView('models'))}
               loraSlot={
                 loraStore && caps.lora ? (
                   <LoraPicker
@@ -253,50 +376,60 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, lora
           ) : (
             !loadError && <p>{t.progress.queued}</p>
           )}
-        </section>
+        </div>
+      </main>
 
-        <section className="panel">
-          <h2>{t.results.title}</h2>
-          {progress && <ProgressBar progress={progress} />}
-          {error && (
-            <>
-              <p role="alert" className="error">
-                {t.errors[error.code]}
-              </p>
-              {(error.detail || engineLog) && (
-                <details>
-                  <summary>{t.startup.details}</summary>
-                  <pre className="log">{[error.detail, engineLog].filter(Boolean).join('\n\n')}</pre>
-                </details>
-              )}
-            </>
+      {caps && view === 'draw' && (
+        <div className="dock">
+          {settingsOpen && (
+            <SettingsPanel
+              caps={caps}
+              params={params}
+              onChange={setParams}
+              errors={errors}
+              autoQuality={autoQuality}
+              onAutoQuality={changeAutoQuality}
+              onReset={() => model && chooseModel(model.id)}
+              onClose={() => setSettingsOpen(false)}
+            />
           )}
-          <ImageGrid
-            images={results}
-            empty={t.results.empty}
-            onReuse={reuse}
-            onSave={saveImage}
-          />
-        </section>
-
-        <section className="panel">
-          <div className="row-between">
-            <h2>{t.history.title}</h2>
-            {history.length > 0 && (
-              <button type="button" className="link" onClick={clearHistory}>
-                {t.history.clear}
+          <div className="dock-bar">
+            <label className="tile count" title={t.form.batchCount}>
+              <Icon name="layers" />
+              <select
+                aria-label={t.form.batchCount}
+                value={params.batchCount}
+                onChange={(e) => setParams({ ...params, batchCount: Number(e.target.value) })}
+              >
+                {Array.from({ length: caps.maxBatchCount }, (_, i) => (
+                  <option key={i} value={i + 1}>
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {running ? (
+              <button type="button" className="danger go" onClick={() => jobRef.current?.cancel()}>
+                {t.form.cancel}
+              </button>
+            ) : (
+              <button type="button" className="primary go" onClick={() => void start()}>
+                {t.form.generate}
               </button>
             )}
+            <button
+              type="button"
+              className="tile tile-outline"
+              aria-label={t.settings.open}
+              title={t.settings.open}
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen(!settingsOpen)}
+            >
+              <Icon name="gear" />
+            </button>
           </div>
-          <ImageGrid
-            images={history}
-            empty={t.history.empty}
-            small
-            onReuse={reuse}
-            onSave={saveImage}
-          />
-        </section>
-      </main>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
-import type { EngineAdapter, EngineErrorCode, GeneratedImage } from '@lap/engine-api';
+import type { EngineAdapter, EngineErrorCode, GeneratedImage, ModelInfo } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
 import { desktopLoraStore, mockLoraStore, type LoraBridge, type LoraStore } from '../lora/store';
+import { CATALOG } from '../models/catalog';
 import { desktopModelStore, mockModelStore, type ModelStore } from '../models/store';
 
 const ERROR_CODES: EngineErrorCode[] = [
@@ -18,7 +19,7 @@ const ERROR_CODES: EngineErrorCode[] = [
  * - ?delay=200           每一步延遲 200 毫秒，模擬 CPU 慢速出圖
  * - ?fail=OUT_OF_MEMORY  注入錯誤情境
  */
-export function createEngine(search: string): EngineAdapter {
+export function createEngine(search: string, models?: ModelInfo[]): EngineAdapter {
   const q = new URLSearchParams(search);
   const delay = Number(q.get('delay'));
   const fail = q.get('fail') as EngineErrorCode | null;
@@ -26,6 +27,7 @@ export function createEngine(search: string): EngineAdapter {
     stepDelayMs: Number.isFinite(delay) && delay >= 0 && q.has('delay') ? delay : 60,
     failWith: fail && ERROR_CODES.includes(fail) ? fail : undefined,
     failAtStep: Number(q.get('failAt')) || 3,
+    models,
   });
 }
 
@@ -84,7 +86,11 @@ export async function resolveEngine(
     const fresh = new URLSearchParams(search).has('welcome');
     return {
       kind: 'ready',
-      engine: createEngine(search),
+      // 預覽的模型清單和精選清單一致，畫面才會和桌面版一樣
+      engine: createEngine(
+        search,
+        fresh ? undefined : CATALOG.map((m) => ({ id: m.file, name: m.file, family: m.family, sizeBytes: m.sizeBytes, license: m.license })),
+      ),
       modelStore: mockModelStore(fresh ? { installed: [] } : {}),
       loraStore: mockLoraStore(),
     };
