@@ -40,3 +40,17 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
 - 下載後的檔名由清單的 `file` 決定，要能讓 `guessFamily` 判斷出正確種類（例如檔名含 `sd15`），有測試檢查。
 - 動漫模型：AAM AnyLoRA Anime Mix（Lykon/AnyLoRA）、Counterfeit V2.5 fp16（gsdf/Counterfeit-V2.5），皆為 CreativeML OpenRAIL-M、內含 VAE 的單一檔案。
 - M3：v0.1 發行。
+
+## 繪圖頁（App.tsx、draw/、components/）
+- 版面：近期縮圖列、大圖（Viewer）、提示詞與中文詞彙按鈕、畫風、模型卡片（ModelHub）、尺寸、負面提示詞，底部固定生成列與進階設定。
+- 選模型時 `applyModel` 會套用該模型的 `recommended`；使用者自己改過的負面提示詞會保留。
+- 送出時 `composePrompt` 組成「畫質詞 + 使用者的描述 + 畫風詞」。圖片的 `params` 記錄實際送出的完整提示詞，
+  `input` 記錄使用者輸入的內容，「套用設定」用後者還原。
+- 目前的模型只懂英文，所以詞彙按鈕顯示中文、寫入英文；提示詞含中文時會提醒。
+- 模型卡片的縮圖都是本專案用該模型自己畫的，不使用其他網站的圖片或商標。
+
+## 對話頁（chat/）
+- `understand.ts` 用 `lexicon.ts` 的中文詞庫把一句話轉成英文提示詞，並在目前的 `Scene` 上加、換、拿掉東西；全部在本機執行，沒有語言模型。
+  聽不懂的字會列在回覆裡，完全聽不懂時不會生成。要增加詞彙只需改 `lexicon.ts`。
+- 小修改用 `initImage` 加 `strength` 拿上一張圖接著改（sd-server 的 `init_image`）；換場景、主角或尺寸時重畫。
+- 對話存在 localStorage 的 `lap.chat.v1`，只記圖片識別碼，圖本身在歷史紀錄。

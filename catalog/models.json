@@ -6,6 +6,7 @@
       "name": "Stable Diffusion 1.5",
       "family": "sd1",
       "category": "checkpoints",
+      "style": "general",
       "file": "v1-5-pruned-emaonly.safetensors",
       "url": "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors",
       "sizeBytes": 4265146304,
@@ -22,6 +23,7 @@
       "name": "AAM AnyLoRA Anime Mix（動漫風格）",
       "family": "sd1",
       "category": "checkpoints",
+      "style": "anime",
       "file": "AAM-AnyLoRA-AnimeMix-sd15.safetensors",
       "url": "https://huggingface.co/Lykon/AnyLoRA/resolve/main/AAM_Anylora_AnimeMix.safetensors",
       "sizeBytes": 3455824250,
@@ -39,7 +41,7 @@
         "width": 512,
         "height": 512,
         "promptPrefix": "masterpiece, best quality, anime screencap, ",
-        "negativePrompt": "lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, text, error, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry"
+        "negativePrompt": "nsfw, lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, text, error, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry"
       }
     },
     {
@@ -47,6 +49,7 @@
       "name": "Counterfeit V2.5（動漫插畫風格）",
       "family": "sd1",
       "category": "checkpoints",
+      "style": "anime",
       "file": "Counterfeit-V2.5-sd15-fp16.safetensors",
       "url": "https://huggingface.co/gsdf/Counterfeit-V2.5/resolve/main/Counterfeit-V2.5_fp16.safetensors",
       "sizeBytes": 2132626071,
@@ -64,7 +67,7 @@
         "width": 512,
         "height": 512,
         "promptPrefix": "masterpiece, best quality, ",
-        "negativePrompt": "lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, text, error, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry, extra fingers, fewer fingers"
+        "negativePrompt": "nsfw, lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, text, error, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry, extra fingers, fewer fingers"
       }
     },
     {
@@ -72,6 +75,7 @@
       "name": "Stable Diffusion XL 1.0",
       "family": "sdxl",
       "category": "checkpoints",
+      "style": "general",
       "file": "sd_xl_base_1.0.safetensors",
       "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors",
       "sizeBytes": 6938078334,

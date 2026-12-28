@@ -80,7 +80,7 @@ describe('App with no models', () => {
     models = [{ id: 'mock-sd15', name: 'SD 1.5', family: 'sd1' }];
     await user.click(screen.getByRole('button', { name: '重新整理' }));
     expect(screen.queryByText('還沒有安裝任何模型')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('模型')).toHaveValue('mock-sd15');
+    expect(screen.getByRole('button', { name: 'SD 1.5' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows an error when the engine cannot be reached', async () => {

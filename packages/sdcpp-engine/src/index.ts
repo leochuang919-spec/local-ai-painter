@@ -7,6 +7,7 @@
  * sd-server 由桌面程式的 Rust 後端啟動，只監聽 127.0.0.1，並以一次性 API 金鑰保護。
  */
 import {
+  DEFAULT_EDIT_STRENGTH,
   resolveSeed,
   seedForImage,
   type ComputeBackend,
@@ -201,6 +202,9 @@ export class SdCppEngine implements EngineAdapter {
       negative_prompt: params.negativePrompt,
       width: params.width,
       height: params.height,
+      ...(params.initImage
+        ? { init_image: params.initImage, strength: params.strength ?? DEFAULT_EDIT_STRENGTH }
+        : {}),
       seed,
       batch_count: params.batchCount,
       sample_params: {
@@ -232,7 +236,7 @@ export class SdCppEngine implements EngineAdapter {
         };
       });
 
-    const report = (p: Omit<JobProgress, 'jobId' | 'totalSteps' | 'imageCount'>) =>
+    const report = (p: Omit<JobProgress, 'jobId' | 'totalSteps' | 'imageCount'> & { totalSteps?: number }) =>
       onProgress?.({ jobId: localId, totalSteps: params.steps, imageCount: params.batchCount, ...p });
 
     const sendCancel = () => {
@@ -303,6 +307,8 @@ export class SdCppEngine implements EngineAdapter {
         report({
           status: job.status === 'queued' ? 'queued' : 'running',
           step: sampling ? Math.min(p.completed ?? 0, params.steps) : 0,
+          // 接著改時實際步數比設定的少，以引擎回報為準
+          ...(sampling && p.total ? { totalSteps: p.total } : {}),
           imageIndex: Math.min(Math.max(p.pass ?? 1, 1), params.batchCount),
         });
         await sleep(this.pollMs);
