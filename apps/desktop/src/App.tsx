@@ -12,6 +12,8 @@ import {
 } from '@lap/engine-api';
 import { ChatPage, type RunResult } from './chat/ChatPage';
 import { GenerateForm, SIZE_PRESETS } from './components/GenerateForm';
+import { AccountPage } from './account/AccountPage';
+import type { AccountControl } from './account/session';
 import { Icon } from './components/Icon';
 import { ImageGrid } from './components/ImageGrid';
 import { ProgressBar } from './components/ProgressBar';
@@ -46,9 +48,12 @@ export interface AppProps {
   readLog?: () => Promise<string>;
   /** 把圖片存到「下載項目」（桌面版）；沒有時用瀏覽器的下載連結 */
   saveImage?: SaveImage;
+  /** 帳號與同步；沒有時不顯示「帳號」頁 */
+  account?: AccountControl;
+  initialView?: View;
 }
 
-type View = 'chat' | 'draw' | 'models' | 'history';
+export type View = 'chat' | 'draw' | 'models' | 'history' | 'account';
 
 /** 第一次使用時選哪個模型：有建議設定的動漫模型優先 */
 function pickModel(models: ModelInfo[]): ModelInfo | undefined {
@@ -61,8 +66,8 @@ function initialStyle(): StyleId {
   return STYLE_PRESETS.some((s) => s.id === saved) ? saved! : DEFAULT_STYLE;
 }
 
-export function App({ engine, history: historyStore, modelsDir, modelStore, readLog, saveImage }: AppProps) {
-  const [view, setView] = useState<View>(() => (loadPrefs().view === 'chat' ? 'chat' : 'draw'));
+export function App({ engine, history: historyStore, modelsDir, modelStore, readLog, saveImage, account, initialView }: AppProps) {
+  const [view, setView] = useState<View>(() => initialView ?? (loadPrefs().view === 'chat' ? 'chat' : 'draw'));
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -130,10 +135,27 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     await refreshModels();
   };
 
+  // 其他電腦畫的圖同步進來時更新清單；訂閱前先讀一次，避免漏掉剛同步好的圖
+  useEffect(() => {
+    if (!store.subscribe) return;
+    const update = (items: DrawnImage[]) => {
+      setHistory(items);
+      setCurrent((c) => c ?? items[0] ?? null);
+    };
+    update(store.load());
+    return store.subscribe(update);
+  }, [store]);
+
   const issues = useMemo(() => (caps ? validateParams(params, caps) : []), [params, caps]);
   const errors = submitted ? issuesByField(issues) : {};
   const running = progress?.status === 'queued' || progress?.status === 'running';
   const model = models.find((m) => m.id === params.modelId);
+
+  // 其他電腦的新對話同步進來時，重新載入對話頁；畫圖途中先不換
+  const sync = account?.sync;
+  const [chatVersion, setChatVersion] = useState(0);
+  useEffect(() => sync?.onChatPulled(() => setChatVersion((v) => v + 1)), [sync]);
+  useEffect(() => sync?.setBusy(running), [sync, running]);
 
   const chooseModel = (id: string) => {
     const next = models.find((m) => m.id === id);
@@ -221,12 +243,12 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
 
   const clearHistory = () => {
     setConfirmClear(false);
+    store.remove(history);
     setHistory([]);
     setCurrent(null);
-    store.save([]);
   };
 
-  const tabs: View[] = modelStore ? ['chat', 'draw', 'models', 'history'] : ['chat', 'draw', 'history'];
+  const tabs: View[] = ['chat', 'draw', ...(modelStore ? (['models'] as const) : []), 'history', ...(account ? (['account'] as const) : [])];
 
   return (
     <div className="app">
@@ -261,7 +283,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
           </div>
           {confirmClear && (
             <div className="notice row">
-              <span>{t.history.clearConfirm}</span>
+              <span>{account?.user ? t.history.clearConfirmCloud : t.history.clearConfirm}</span>
               <button type="button" className="danger small-btn" onClick={clearHistory}>
                 {t.history.clearYes}
               </button>
@@ -275,10 +297,18 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
         </main>
       )}
 
+      {view === 'account' && account && (
+        <main className="single">
+          <h2>{t.account.title}</h2>
+          <AccountPage account={account} busy={running} />
+        </main>
+      )}
+
       {/* 切到別頁時仍保留，畫到一半的圖才會回到對話裡 */}
       <main hidden={view !== 'chat'}>
         {caps ? (
           <ChatPage
+            key={chatVersion}
             caps={caps}
             models={models}
             params={params}

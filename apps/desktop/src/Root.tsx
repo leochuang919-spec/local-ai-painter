@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { App } from './App';
+import { useEffect, useRef, useState } from 'react';
+import { openSession, type AccountControl, type Session } from './account/session';
+import { App, type View } from './App';
 import { createEngine, type EngineResolution } from './engine';
 import { zhTW as t } from './i18n/zh-TW';
 import { Welcome } from './models/Welcome';
@@ -10,6 +11,37 @@ const WELCOME_KEY = 'lap.welcomeDone.v1';
 export function Root({ resolve, search }: { resolve: () => Promise<EngineResolution>; search: string }) {
   const [state, setState] = useState<EngineResolution | null>(null);
   const [welcome, setWelcome] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [firstView, setFirstView] = useState<View>();
+  const provider = state?.kind === 'ready' ? state.account : undefined;
+  const sessionRef = useRef<Session | null>(null);
+
+  // 引擎準備好後，打開目前帳號的歷史紀錄
+  const ready = state?.kind === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    void openSession(provider).then((s) => {
+      if (!alive) return s.close();
+      sessionRef.current = s;
+      setSession(s);
+    });
+    return () => {
+      alive = false;
+      sessionRef.current?.close();
+      sessionRef.current = null;
+    };
+  }, [ready, provider]);
+
+  /** 登入或登出後，換成另一個帳號的紀錄 */
+  const switchAccount = async () => {
+    // 先停掉上一個帳號的同步，才不會寫錯帳號
+    sessionRef.current?.close();
+    const next = await openSession(provider);
+    sessionRef.current = next;
+    setFirstView('account');
+    setSession(next);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -27,7 +59,7 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
     };
   }, [resolve]);
 
-  if (!state) {
+  if (!state || (state.kind === 'ready' && !session)) {
     return (
       <div className="startup">
         <h1>{t.appTitle}</h1>
@@ -80,7 +112,34 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
     );
   }
 
+  const account: AccountControl | undefined = provider && {
+    user: session!.user,
+    sync: session!.sync,
+    guestCount: session!.guestCount,
+    importGuest: session!.importGuest,
+    signIn: async () => {
+      await provider.signIn();
+      await switchAccount();
+    },
+    cancelSignIn: () => provider.cancelSignIn(),
+    signOut: async () => {
+      await provider.signOut();
+      await switchAccount();
+    },
+  };
+
   return (
-    <App engine={state.engine} modelsDir={state.modelsDir} modelStore={state.modelStore} readLog={state.readLog} saveImage={state.saveImage} />
+    <App
+      // 換帳號時整個重來，不會混到上一個帳號的圖
+      key={session!.user?.id ?? 'guest'}
+      engine={state.engine}
+      history={session!.history}
+      modelsDir={state.modelsDir}
+      modelStore={state.modelStore}
+      readLog={state.readLog}
+      saveImage={state.saveImage}
+      account={account}
+      initialView={firstView}
+    />
   );
 }

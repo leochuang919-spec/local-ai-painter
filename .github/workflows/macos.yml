@@ -33,6 +33,8 @@ jobs:
     timeout-minutes: 120
     env:
       MACOSX_DEPLOYMENT_TARGET: '12.0'
+      # 選用：Google 登入（見 docs/google-login.md）
+      LAP_GOOGLE_CLIENT_SECRET: ${{ secrets.LAP_GOOGLE_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

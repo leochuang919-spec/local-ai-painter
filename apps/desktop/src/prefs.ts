@@ -1,6 +1,7 @@
+import { DOC_KEYS, writeDoc } from './account/docs';
 import type { StyleId } from './draw/prompt';
 
-/** 記住使用者的選擇（存在這台電腦上），下次打開不用重選 */
+/** 記住使用者的選擇，下次打開不用重選；登入帳號後會同步到其他電腦 */
 export interface Prefs {
   modelId?: string;
   styleId?: StyleId;
@@ -11,7 +12,7 @@ export interface Prefs {
   favorites?: string[];
 }
 
-const KEY = 'lap.prefs.v1';
+const KEY = DOC_KEYS.prefs;
 
 export function loadPrefs(): Prefs {
   try {
@@ -23,9 +24,5 @@ export function loadPrefs(): Prefs {
 }
 
 export function savePrefs(patch: Prefs): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ ...loadPrefs(), ...patch }));
-  } catch {
-    // 無法儲存時只是下次要重選，不影響使用
-  }
+  writeDoc('prefs', JSON.stringify({ ...loadPrefs(), ...patch }));
 }
