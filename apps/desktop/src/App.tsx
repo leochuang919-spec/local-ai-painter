@@ -10,6 +10,7 @@ import {
   type JobProgress,
   type ModelInfo,
 } from '@lap/engine-api';
+import { ChatPage, type RunResult } from './chat/ChatPage';
 import { GenerateForm, SIZE_PRESETS } from './components/GenerateForm';
 import { Icon } from './components/Icon';
 import { ImageGrid } from './components/ImageGrid';
@@ -47,7 +48,7 @@ export interface AppProps {
   saveImage?: SaveImage;
 }
 
-type View = 'draw' | 'models' | 'history';
+type View = 'chat' | 'draw' | 'models' | 'history';
 
 /** 第一次使用時選哪個模型：有建議設定的動漫模型優先 */
 function pickModel(models: ModelInfo[]): ModelInfo | undefined {
@@ -61,7 +62,7 @@ function initialStyle(): StyleId {
 }
 
 export function App({ engine, history: historyStore, modelsDir, modelStore, readLog, saveImage }: AppProps) {
-  const [view, setView] = useState<View>('draw');
+  const [view, setView] = useState<View>(() => (loadPrefs().view === 'chat' ? 'chat' : 'draw'));
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -158,14 +159,18 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
       if (issues.some((i) => ['steps', 'cfgScale', 'seed', 'sampler'].includes(i.field))) setSettingsOpen(true);
       return;
     }
-    setError(null);
-    setEngineLog('');
     setSettingsOpen(false);
     // 手機版生成按鈕在最下面，捲回大圖才看得到進度
     stageRef.current?.scrollIntoView?.({ block: 'nearest' });
-    const input: PromptInput = { prompt: params.prompt, styleId, autoQuality };
+    await run(params, { prompt: params.prompt, styleId, autoQuality });
+  };
+
+  /** 真正送出生成；繪圖頁和對話頁共用 */
+  const run = async (p: GenerationParams, input: PromptInput): Promise<RunResult> => {
+    setError(null);
+    setEngineLog('');
     const prompt = composePrompt(input, catalogFor(model)?.recommended);
-    const job = engine.generate({ ...params, prompt }, setProgress);
+    const job = engine.generate({ ...p, prompt }, setProgress);
     jobRef.current = job;
     const result = await job.result;
     jobRef.current = null;
@@ -173,8 +178,13 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
       setError(result.error);
       if (readLog) setEngineLog(await readLog().catch((e: unknown) => String(e)));
     }
-    if (result.images.length > 0) {
-      const images: DrawnImage[] = result.images.map((img) => ({ ...img, input }));
+    // 接著改用的原圖不存進歷史紀錄，否則每張圖都會多佔一倍空間
+    const images: DrawnImage[] = result.images.map((img) => ({
+      ...img,
+      params: { ...img.params, initImage: undefined, strength: undefined },
+      input,
+    }));
+    if (images.length > 0) {
       setCurrent(images[0]!);
       setHistory((prev) => {
         const next = [...images, ...prev];
@@ -182,6 +192,12 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
         return next;
       });
     }
+    return { images, error: result.error };
+  };
+
+  const show = (v: View) => {
+    setView(v);
+    if (v === 'chat' || v === 'draw') savePrefs({ view: v });
   };
 
   const open = (img: DrawnImage) => {
@@ -210,7 +226,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     store.save([]);
   };
 
-  const tabs: View[] = modelStore ? ['draw', 'models', 'history'] : ['draw', 'history'];
+  const tabs: View[] = modelStore ? ['chat', 'draw', 'models', 'history'] : ['chat', 'draw', 'history'];
 
   return (
     <div className="app">
@@ -219,7 +235,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
         <span className={`badge badge-${engine.kind}`}>{t.engineBadge[engine.kind]}</span>
         <nav className="tabs" aria-label={t.nav.label}>
           {tabs.map((v) => (
-            <button key={v} type="button" aria-current={view === v ? 'page' : undefined} onClick={() => setView(v)}>
+            <button key={v} type="button" aria-current={view === v ? 'page' : undefined} onClick={() => show(v)}>
               {t.nav[v]}
             </button>
           ))}
@@ -258,6 +274,28 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
           <ImageGrid images={history} empty={t.history.empty} onOpen={open} onReuse={reuse} onSave={saveImage} />
         </main>
       )}
+
+      {/* 切到別頁時仍保留，畫到一半的圖才會回到對話裡 */}
+      <main hidden={view !== 'chat'}>
+        {caps ? (
+          <ChatPage
+            caps={caps}
+            models={models}
+            params={params}
+            autoQuality={autoQuality}
+            images={history}
+            running={running}
+            progress={progress}
+            onRun={run}
+            onCancel={() => jobRef.current?.cancel()}
+            onReuse={reuse}
+            onSave={saveImage}
+            onDownloadModels={modelStore && (() => setView('models'))}
+          />
+        ) : (
+          <p className="single">{loadError ? t.errors[loadError.code] : t.progress.queued}</p>
+        )}
+      </main>
 
       <main className="draw" hidden={view !== 'draw'}>
         <RecentStrip images={history} selected={current} onSelect={setCurrent} onHistory={() => setView('history')} />

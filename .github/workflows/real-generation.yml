@@ -14,6 +14,7 @@ on:
       - 'scripts/**'
       - 'tests/real/**'
       - 'apps/desktop/src/draw/**'
+      - 'apps/desktop/src/chat/**'
       - 'apps/desktop/src-tauri/src/engine.rs'
       - '.github/workflows/real-generation.yml'
   push:

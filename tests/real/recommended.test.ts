@@ -12,6 +12,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PARAMS } from '@lap/engine-api';
 import { SdCppEngine } from '@lap/sdcpp-engine';
+import { emptyScene, sceneText, understand } from '../../apps/desktop/src/chat/understand';
 import { composePrompt, type StyleId } from '../../apps/desktop/src/draw/prompt';
 import catalog from '../../catalog/models.json';
 
@@ -32,6 +33,25 @@ interface Entry {
 
 const url = process.env.SD_SERVER_URL;
 const id = process.env.REAL_MODEL_ID;
+
+/** 亮度要有變化（不是全黑或單色），而且要有顏色（VAE 不對時常會變成灰灰的一片） */
+function stats(buf: Buffer) {
+  const png = PNG.sync.read(buf);
+  let sum = 0;
+  let sumSq = 0;
+  let sat = 0;
+  const n = png.width * png.height;
+  for (let i = 0; i < png.data.length; i += 4) {
+    const [R, G, B] = [png.data[i]!, png.data[i + 1]!, png.data[i + 2]!];
+    const y = 0.299 * R + 0.587 * G + 0.114 * B;
+    sum += y;
+    sumSq += y * y;
+    const max = Math.max(R, G, B);
+    sat += max === 0 ? 0 : (max - Math.min(R, G, B)) / max;
+  }
+  const mean = sum / n;
+  return { png, mean, std: Math.sqrt(sumSq / n - mean * mean), saturation: sat / n };
+}
 
 describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => {
   const engine = new SdCppEngine({ baseUrl: url ?? '', apiKey: process.env.SD_API_KEY, pollIntervalMs: 2000 });
@@ -70,25 +90,8 @@ describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => 
     expect(result.status).toBe('completed');
 
     const buf = Buffer.from(result.images[0]!.dataUrl.split(',')[1]!, 'base64');
-    const png = PNG.sync.read(buf);
+    const { png, mean, std, saturation } = stats(buf);
     expect([png.width, png.height]).toEqual([r!.width, r!.height]);
-
-    // 亮度要有變化（不是全黑或單色），而且要有顏色（VAE 不對時常會變成灰灰的一片）
-    let sum = 0;
-    let sumSq = 0;
-    let sat = 0;
-    const n = png.width * png.height;
-    for (let i = 0; i < png.data.length; i += 4) {
-      const [R, G, B] = [png.data[i]!, png.data[i + 1]!, png.data[i + 2]!];
-      const y = 0.299 * R + 0.587 * G + 0.114 * B;
-      sum += y;
-      sumSq += y * y;
-      const max = Math.max(R, G, B);
-      sat += max === 0 ? 0 : (max - Math.min(R, G, B)) / max;
-    }
-    const mean = sum / n;
-    const std = Math.sqrt(sumSq / n - mean * mean);
-    const saturation = sat / n;
     console.log(
       `${id}（${styleId}）：${seconds} 秒，平均亮度 ${mean.toFixed(1)}，標準差 ${std.toFixed(1)}，平均飽和度 ${saturation.toFixed(3)}`,
     );
@@ -103,5 +106,48 @@ describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => 
       join(dir, `${id}-${styleId}.json`),
       JSON.stringify({ seconds: Number(seconds), mean, std, saturation, model: model!.name }, null, 2),
     );
+  });
+
+  it('對話：用中文說一句話，接著上一張圖改', { timeout: 40 * 60_000 }, async () => {
+    const entry = (catalog.models as Entry[]).find((m) => m.id === id)!;
+    const r = entry.recommended!;
+    const stem = entry.file.replace(/\.[^.]+$/, '');
+    const model = (await engine.listModels()).find((m) => m.name.includes(stem) || m.id.includes(stem))!;
+    const dir = process.env.OUTPUT_DIR ?? 'test-output';
+    const first = understand('畫一個銀色長髮、綠色眼睛的女孩，穿白色洋裝，微笑，上半身，在花田', emptyScene('sunset'), false);
+    const second = understand('頭髮換成粉紅色', first.scene, true);
+    expect(second.kind).toBe('edit');
+
+    let previous: string | undefined;
+    for (const [name, u] of [['chat1', first], ['chat2', second]] as const) {
+      const started = Date.now();
+      const steps: number[] = [];
+      const result = await engine.generate(
+        {
+          ...DEFAULT_PARAMS,
+          modelId: model.id,
+          prompt: composePrompt({ prompt: sceneText(u.scene.items), styleId: u.scene.styleId, autoQuality: true }, r),
+          negativePrompt: r.negativePrompt,
+          seed: 7,
+          steps: r.steps,
+          cfgScale: r.cfgScale,
+          width: r.width,
+          height: r.height,
+          sampler: r.sampler,
+          initImage: previous,
+        },
+        (p) => steps.push(p.totalSteps),
+      ).result;
+      expect(result.error, JSON.stringify(result.error)).toBeUndefined();
+      previous = result.images[0]!.dataUrl;
+      const buf = Buffer.from(previous.split(',')[1]!, 'base64');
+      const { mean, std, saturation } = stats(buf);
+      console.log(
+        `${id}（${name}）：${((Date.now() - started) / 1000).toFixed(1)} 秒，實際步數 ${Math.min(...steps)}，標準差 ${std.toFixed(1)}，平均飽和度 ${saturation.toFixed(3)}`,
+      );
+      expect(mean).toBeGreaterThan(5);
+      expect(std).toBeGreaterThan(10);
+      await writeFile(join(dir, `${id}-${name}-seed42.png`), buf);
+    }
   });
 });
