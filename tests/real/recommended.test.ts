@@ -119,7 +119,8 @@ describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => 
     expect(second.kind).toBe('edit');
 
     let previous: string | undefined;
-    for (const [name, u] of [['chat1', first], ['chat2', second]] as const) {
+    // 和對話頁一樣，每次都用不同的種子；沿用原圖的種子會讓線條過度銳利
+    for (const [name, u, seed] of [['chat1', first, 7], ['chat2', second, 1234]] as const) {
       const started = Date.now();
       const steps: number[] = [];
       const result = await engine.generate(
@@ -128,7 +129,7 @@ describe.runIf(Boolean(url && id))(`建議設定真實出圖（${id}）`, () => 
           modelId: model.id,
           prompt: composePrompt({ prompt: sceneText(u.scene.items), styleId: u.scene.styleId, autoQuality: true }, r),
           negativePrompt: r.negativePrompt,
-          seed: 7,
+          seed,
           steps: r.steps,
           cfgScale: r.cfgScale,
           width: r.width,

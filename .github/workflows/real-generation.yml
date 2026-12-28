@@ -116,6 +116,8 @@ jobs:
       fail-fast: false
       matrix:
         model: [aam-anime, counterfeit-v25]
+        # 畫風與對話分開跑，等待時間減半
+        part: [畫風, 對話]
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       MODELS_DIR: ${{ github.workspace }}/.models
@@ -161,7 +163,7 @@ jobs:
           echo "sd-server 啟動失敗"; cat "$OUTPUT_DIR/sd-server.log"; exit 1
 
       - name: 用建議設定真實出圖
-        run: npx vitest run -c vitest.real.config.ts tests/real/recommended.test.ts || { tail -50 "$OUTPUT_DIR/sd-server.log"; exit 1; }
+        run: npx vitest run -c vitest.real.config.ts tests/real/recommended.test.ts -t '${{ matrix.part }}' || { tail -50 "$OUTPUT_DIR/sd-server.log"; exit 1; }
         env:
           SD_SERVER_URL: http://127.0.0.1:7860
           REAL_MODEL_ID: ${{ matrix.model }}
@@ -179,5 +181,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: recommended-${{ matrix.model }}
+          name: recommended-${{ matrix.model }}-${{ matrix.part == '對話' && 'chat' || 'style' }}
           path: test-output/
