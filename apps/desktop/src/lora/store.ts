@@ -1,4 +1,4 @@
-import type { GenerationParams, LoraSelection, ModelFamily } from '@lap/engine-api';
+import type { LoraSelection, ModelFamily } from '@lap/engine-api';
 
 /** 已匯入的 LoRA（用一批圖片訓練出來的小檔案） */
 export interface LoraFile {
@@ -86,8 +86,13 @@ export function usableLoras(
 }
 
 /** 在提示詞最前面加上觸發詞（已經有的話不重複加） */
-export function addTrigger(params: GenerationParams, trigger: string): GenerationParams {
-  const words = params.prompt.split(',').map((w) => w.trim());
-  if (words.includes(trigger)) return params;
-  return { ...params, prompt: params.prompt.trim() ? `${trigger}, ${params.prompt}` : trigger };
+export function addTrigger(prompt: string, trigger: string): string {
+  if (prompt.split(',').some((w) => w.trim() === trigger)) return prompt;
+  return prompt.trim() ? `${trigger}, ${prompt}` : trigger;
+}
+
+/** 加上所有會套用的 LoRA 的觸發詞；對話頁看不到提示詞，所以要自動加 */
+export function addTriggers(prompt: string, used: LoraSelection[], files: LoraFile[]): string {
+  const triggers = used.map((s) => files.find((f) => f.file === s.id)?.trigger);
+  return triggers.reduceRight<string>((p, t) => (t ? addTrigger(p, t) : p), prompt);
 }

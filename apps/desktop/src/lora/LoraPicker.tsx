@@ -60,7 +60,7 @@ export function LoraPicker({ files, family, params, onChange, onManage }: Props)
                   />
                 </label>
                 {f.trigger && (
-                  <button type="button" className="link" onClick={() => onChange(addTrigger(params, f.trigger!))}>
+                  <button type="button" className="link" onClick={() => onChange({ ...params, prompt: addTrigger(params.prompt, f.trigger!) })}>
                     {format(t.lora.addTrigger, { trigger: f.trigger })}
                   </button>
                 )}

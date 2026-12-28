@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PARAMS, type GenerationParams, type JobProgress } from '@lap/engine-api';
+import { DEFAULT_EDIT_STRENGTH, DEFAULT_PARAMS, type GenerationParams, type JobProgress } from '@lap/engine-api';
 import { SdCppEngine, classifyError, guessFamily, parseSeed, type FetchLike } from './index';
 
 /** 模擬 sd-server 的 HTTP 回應，依序回傳每次查詢的工作狀態 */
@@ -154,6 +154,14 @@ describe('SdCppEngine', () => {
     expect(e.buildRequest(params, 1).lora).toEqual([]);
     const body = e.buildRequest({ ...params, loras: [{ id: 'a.safetensors', strength: 0.8 }] }, 1);
     expect(body.lora).toEqual([{ path: 'a.safetensors', multiplier: 0.8 }]);
+  });
+
+  it('接著改時送出原圖與修改幅度，沒有原圖時不送', () => {
+    const e = new SdCppEngine({ baseUrl: 'http://x' });
+    expect(e.buildRequest(params, 1)).not.toHaveProperty('init_image');
+    const initImage = 'data:image/png;base64,AA==';
+    expect(e.buildRequest({ ...params, initImage }, 1)).toMatchObject({ init_image: initImage, strength: DEFAULT_EDIT_STRENGTH });
+    expect(e.buildRequest({ ...params, initImage, strength: 0.4 }, 1)).toMatchObject({ strength: 0.4 });
   });
 
   it('cancels a running job on the server', async () => {

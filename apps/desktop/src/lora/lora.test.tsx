@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { existsSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DEFAULT_PARAMS } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { App } from '../App';
 import { memoryHistory } from '../history';
+import { zhTW } from '../i18n/zh-TW';
 import { TRAINING_URL } from './LoraPage';
 import { addTrigger, desktopLoraStore, MAX_LORA_BYTES, mockLoraStore } from './store';
 
@@ -17,6 +17,9 @@ const setup = (store = mockLoraStore()) => {
   render(<App engine={engine} history={memoryHistory()} loraStore={store} />);
   return { user, generate };
 };
+
+// 上次開啟的分頁存在 localStorage，不清掉會影響下一個測試
+beforeEach(() => localStorage.clear());
 
 describe('套用 LoRA', () => {
   it('勾選、加觸發詞後，生成時把 LoRA 與強度交給引擎', async () => {
@@ -31,6 +34,18 @@ describe('套用 LoRA', () => {
       prompt: expect.stringContaining('mychar, 1girl'),
       loras: [{ id: 'mock-character.safetensors', strength: 0.8 }],
     });
+  });
+
+  it('對話頁也會套用勾選的 LoRA，並自動加上觸發詞', async () => {
+    const { user, generate } = setup();
+    await user.click(await screen.findByLabelText('模擬角色'));
+    await user.click(screen.getByRole('button', { name: '對話' }));
+    await user.type(screen.getByRole('textbox'), '銀髮女孩');
+    await user.click(screen.getByRole('button', { name: zhTW.chat.send }));
+    await waitFor(() => expect(generate).toHaveBeenCalled());
+    const sent = generate.mock.calls[0]![0];
+    expect(sent.loras).toEqual([{ id: 'mock-character.safetensors', strength: 0.8 }]);
+    expect(sent.prompt).toMatch(/mychar, .*1girl/);
   });
 
   it('換成不相容的模型時提醒，並且不送出那個 LoRA', async () => {
@@ -99,8 +114,7 @@ describe('LoRA store', () => {
   });
 
   it('觸發詞不重複加入', () => {
-    const p = { ...DEFAULT_PARAMS, modelId: 'm', prompt: 'mychar, smile' };
-    expect(addTrigger(p, 'mychar').prompt).toBe('mychar, smile');
-    expect(addTrigger({ ...p, prompt: '' }, 'mychar').prompt).toBe('mychar');
+    expect(addTrigger('mychar, smile', 'mychar')).toBe('mychar, smile');
+    expect(addTrigger('', 'mychar')).toBe('mychar');
   });
 });

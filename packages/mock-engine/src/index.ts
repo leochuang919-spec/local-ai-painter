@@ -58,7 +58,7 @@ export const MOCK_MODELS: ModelInfo[] = [
 export const MOCK_CAPABILITIES: EngineCapabilities = {
   backend: 'mock',
   txt2img: true,
-  img2img: false,
+  img2img: true,
   inpaint: false,
   lora: true,
   upscale: false,
@@ -103,7 +103,7 @@ export function renderMockImage(params: GenerationParams, seed: number): string 
     `模擬圖片（非 AI 生成）`,
     `提示詞：${truncate(params.prompt, 28)}`,
     `種子 ${seed}　步數 ${params.steps}　CFG ${params.cfgScale}`,
-    `${w}×${h}　${params.sampler}`,
+    `${w}×${h}　${params.sampler}${params.initImage ? '　接著上一張改' : ''}`,
     ...(params.loras ?? []).map((l) => `LoRA ${truncate(l.id, 24)} × ${l.strength}`),
   ];
   const text = lines

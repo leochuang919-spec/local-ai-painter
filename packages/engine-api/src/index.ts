@@ -53,6 +53,10 @@ export interface GenerationParams {
   modelId: string;
   prompt: string;
   negativePrompt: string;
+  /** 拿這張圖接著改（data: URL）；省略代表從頭畫 */
+  initImage?: string;
+  /** 接著改的幅度：0 完全不變，1 等於重畫。只在有 initImage 時使用 */
+  strength?: number;
   /** -1 代表隨機 */
   seed: number;
   steps: number;
@@ -154,6 +158,9 @@ export const LIMITS = {
   loraStrength: { min: 0, max: 2 },
 } as const;
 
+/** 接著改時的預設幅度：看得出改變，又保留原本的構圖 */
+export const DEFAULT_EDIT_STRENGTH = 0.65;
+
 /** 檢查生成參數，回傳問題清單；清單為空代表參數正確 */
 export function validateParams(p: GenerationParams, caps: EngineCapabilities): ParamIssue[] {
   const issues: ParamIssue[] = [];
@@ -164,6 +171,10 @@ export function validateParams(p: GenerationParams, caps: EngineCapabilities): P
 
   if (!p.modelId) issues.push({ field: 'modelId', code: 'REQUIRED' });
   if (!p.prompt.trim()) issues.push({ field: 'prompt', code: 'REQUIRED' });
+  if (p.initImage) {
+    if (!caps.img2img) issues.push({ field: 'initImage', code: 'UNSUPPORTED' });
+    range('strength', p.strength ?? DEFAULT_EDIT_STRENGTH, 0, 1, false);
+  }
   range('steps', p.steps, LIMITS.steps.min, LIMITS.steps.max);
   range('cfgScale', p.cfgScale, LIMITS.cfgScale.min, LIMITS.cfgScale.max, false);
   range('seed', p.seed, LIMITS.seed.min, LIMITS.seed.max);

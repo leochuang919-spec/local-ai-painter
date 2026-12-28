@@ -49,6 +49,14 @@ describe('validateParams', () => {
     expect(validateParams({ ...valid, batchCount: 5 }, caps)[0]?.field).toBe('batchCount');
   });
 
+  it('接著改：引擎要支援，幅度在 0 到 1 之間', () => {
+    const p = { ...valid, initImage: 'data:image/png;base64,AA==' };
+    const able = { ...caps, img2img: true };
+    expect(validateParams(p, caps)).toEqual([{ field: 'initImage', code: 'UNSUPPORTED' }]);
+    expect(validateParams(p, able)).toEqual([]);
+    expect(validateParams({ ...p, strength: 1.5 }, able)[0]?.field).toBe('strength');
+  });
+
   it('rejects samplers the engine does not support', () => {
     expect(validateParams({ ...valid, sampler: 'dpm++2m' }, caps)).toEqual([
       { field: 'sampler', code: 'UNSUPPORTED' },

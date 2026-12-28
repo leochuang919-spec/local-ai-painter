@@ -5,6 +5,8 @@ export interface Prefs {
   modelId?: string;
   styleId?: StyleId;
   autoQuality?: boolean;
+  /** 上次使用的畫圖方式 */
+  view?: 'chat' | 'draw';
   /** 收藏的模型 */
   favorites?: string[];
 }

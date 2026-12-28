@@ -49,6 +49,13 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
 - 目前的模型只懂英文，所以詞彙按鈕顯示中文、寫入英文；提示詞含中文時會提醒。
 - 模型卡片的縮圖都是本專案用該模型自己畫的，不使用其他網站的圖片或商標。
 
+## 對話頁（chat/）
+- `understand.ts` 用 `lexicon.ts` 的中文詞庫把一句話轉成英文提示詞，並在目前的 `Scene` 上加、換、拿掉東西；全部在本機執行，沒有語言模型。
+  聽不懂的字會列在回覆裡，完全聽不懂時不會生成。要增加詞彙只需改 `lexicon.ts`。
+- 小修改用 `initImage` 加 `strength` 拿上一張圖接著改（sd-server 的 `init_image`）；換場景、主角或尺寸時重畫。
+- 對話存在 localStorage 的 `lap.chat.v1`，只記圖片識別碼，圖本身在歷史紀錄。
+- 繪圖頁勾選的 LoRA 也會套用到對話頁，觸發詞自動加在提示詞最前面。
+
 ## LoRA（用圖片訓練出來的角色或畫風）
 - `loras.rs` 負責匯入、列出、刪除，檔案放在 `models/loras/`。只收 `.safetensors`，並檢查檔頭確認是 LoRA、適用哪種模型（看跨注意力層的寬度：768 是 SD 1.x，2048 是 SDXL）、以及觸發詞（`modelspec.trigger_phrase`）。
 - 介面以位元組直接傳檔案內容給 Rust，檔名放在 `x-file-name` 標頭（經 encodeURIComponent 編碼）。
