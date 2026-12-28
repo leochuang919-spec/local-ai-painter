@@ -81,6 +81,6 @@ export function Root({ resolve, search }: { resolve: () => Promise<EngineResolut
   }
 
   return (
-    <App engine={state.engine} modelsDir={state.modelsDir} modelStore={state.modelStore} readLog={state.readLog} saveImage={state.saveImage} />
+    <App engine={state.engine} modelsDir={state.modelsDir} modelStore={state.modelStore} loraStore={state.loraStore} readLog={state.readLog} saveImage={state.saveImage} />
   );
 }

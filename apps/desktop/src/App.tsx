@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_PARAMS,
   validateParams,
@@ -31,6 +31,9 @@ import {
 } from './draw/prompt';
 import { localHistory, type HistoryStore } from './history';
 import { issuesByField, zhTW as t } from './i18n/zh-TW';
+import { LoraPage } from './lora/LoraPage';
+import { LoraPicker } from './lora/LoraPicker';
+import { addTriggers, usableLoras, type LoraFile, type LoraStore } from './lora/store';
 import { ModelsPage } from './models/ModelsPage';
 import type { ModelStore } from './models/store';
 import { loadPrefs, savePrefs } from './prefs';
@@ -42,13 +45,15 @@ export interface AppProps {
   modelsDir?: string;
   /** 模型下載與管理；沒有時不顯示「模型」頁 */
   modelStore?: ModelStore;
+  /** LoRA 匯入與管理；沒有時不顯示 LoRA 相關畫面 */
+  loraStore?: LoraStore;
   /** 讀取引擎紀錄；生成失敗時附在技術細節裡 */
   readLog?: () => Promise<string>;
   /** 把圖片存到「下載項目」（桌面版）；沒有時用瀏覽器的下載連結 */
   saveImage?: SaveImage;
 }
 
-type View = 'chat' | 'draw' | 'models' | 'history';
+type View = 'chat' | 'draw' | 'models' | 'lora' | 'history';
 
 /** 第一次使用時選哪個模型：有建議設定的動漫模型優先 */
 function pickModel(models: ModelInfo[]): ModelInfo | undefined {
@@ -61,7 +66,7 @@ function initialStyle(): StyleId {
   return STYLE_PRESETS.some((s) => s.id === saved) ? saved! : DEFAULT_STYLE;
 }
 
-export function App({ engine, history: historyStore, modelsDir, modelStore, readLog, saveImage }: AppProps) {
+export function App({ engine, history: historyStore, modelsDir, modelStore, loraStore, readLog, saveImage }: AppProps) {
   const [view, setView] = useState<View>(() => (loadPrefs().view === 'chat' ? 'chat' : 'draw'));
   const store = useMemo(() => historyStore ?? localHistory(), [historyStore]);
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
@@ -79,6 +84,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
   const stageRef = useRef<HTMLElement>(null);
   const jobRef = useRef<GenerationJob | null>(null);
   const [loadError, setLoadError] = useState<EngineError | null>(null);
+  const [loras, setLoras] = useState<LoraFile[]>([]);
   const [engineLog, setEngineLog] = useState<string>('');
 
   /** 換模型並套用它的建議設定 */
@@ -130,10 +136,25 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     await refreshModels();
   };
 
+  const reloadLoras = useCallback(async () => {
+    // 讀不到 LoRA 清單時仍可正常畫圖
+    if (loraStore) setLoras(await loraStore.list().catch(() => []));
+  }, [loraStore]);
+
+  useEffect(() => {
+    void reloadLoras();
+  }, [reloadLoras]);
+
+  const afterLorasChanged = async () => {
+    await engine.refreshModels?.();
+    await reloadLoras();
+  };
+
   const issues = useMemo(() => (caps ? validateParams(params, caps) : []), [params, caps]);
   const errors = submitted ? issuesByField(issues) : {};
   const running = progress?.status === 'queued' || progress?.status === 'running';
   const model = models.find((m) => m.id === params.modelId);
+  const family = model?.family ?? 'unknown';
 
   const chooseModel = (id: string) => {
     const next = models.find((m) => m.id === id);
@@ -151,6 +172,9 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     setAutoQuality(v);
     savePrefs({ autoQuality: v });
   };
+
+  const runChat = (p: GenerationParams, input: PromptInput) =>
+    run(p, { ...input, prompt: addTriggers(input.prompt, usableLoras(p.loras, loras, family), loras) });
 
   const start = async () => {
     setSubmitted(true);
@@ -170,7 +194,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     setError(null);
     setEngineLog('');
     const prompt = composePrompt(input, catalogFor(model)?.recommended);
-    const job = engine.generate({ ...p, prompt }, setProgress);
+    const job = engine.generate({ ...p, prompt, loras: usableLoras(p.loras, loras, family) }, setProgress);
     jobRef.current = job;
     const result = await job.result;
     jobRef.current = null;
@@ -226,7 +250,13 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
     store.save([]);
   };
 
-  const tabs: View[] = modelStore ? ['chat', 'draw', 'models', 'history'] : ['chat', 'draw', 'history'];
+  const tabs: View[] = [
+    'chat',
+    'draw',
+    ...(modelStore ? (['models'] as const) : []),
+    ...(loraStore ? (['lora'] as const) : []),
+    'history',
+  ];
 
   return (
     <div className="app">
@@ -246,6 +276,13 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
         <main className="single">
           <h2>{t.models.title}</h2>
           <ModelsPage store={modelStore} onChanged={() => void afterModelsChanged()} />
+        </main>
+      )}
+
+      {view === 'lora' && loraStore && (
+        <main className="single">
+          <h2>{t.lora.title}</h2>
+          <LoraPage store={loraStore} files={loras} onChanged={afterLorasChanged} />
         </main>
       )}
 
@@ -286,7 +323,7 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
             images={history}
             running={running}
             progress={progress}
-            onRun={run}
+            onRun={runChat}
             onCancel={() => jobRef.current?.cancel()}
             onReuse={reuse}
             onSave={saveImage}
@@ -363,6 +400,17 @@ export function App({ engine, history: historyStore, modelsDir, modelStore, read
               onStyle={chooseStyle}
               errors={errors}
               onDownloadModels={modelStore && (() => setView('models'))}
+              loraSlot={
+                loraStore && caps.lora ? (
+                  <LoraPicker
+                    files={loras}
+                    family={family}
+                    params={params}
+                    onChange={setParams}
+                    onManage={() => setView('lora')}
+                  />
+                ) : undefined
+              }
             />
           ) : (
             !loadError && <p>{t.progress.queued}</p>

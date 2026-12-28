@@ -54,3 +54,17 @@ Rust 後端（Tauri）：啟動與停止引擎程序（engine.rs）、模型下�
   聽不懂的字會列在回覆裡，完全聽不懂時不會生成。要增加詞彙只需改 `lexicon.ts`。
 - 小修改用 `initImage` 加 `strength` 拿上一張圖接著改（sd-server 的 `init_image`）；換場景、主角或尺寸時重畫。
 - 對話存在 localStorage 的 `lap.chat.v1`，只記圖片識別碼，圖本身在歷史紀錄。
+- 繪圖頁勾選的 LoRA 也會套用到對話頁，觸發詞自動加在提示詞最前面。
+
+## LoRA（用圖片訓練出來的角色或畫風）
+- `loras.rs` 負責匯入、列出、刪除，檔案放在 `models/loras/`。只收 `.safetensors`，並檢查檔頭確認是 LoRA、適用哪種模型（看跨注意力層的寬度：768 是 SD 1.x，2048 是 SDXL）、以及觸發詞（`modelspec.trigger_phrase`）。
+- 介面以位元組直接傳檔案內容給 Rust，檔名放在 `x-file-name` 標頭（經 encodeURIComponent 編碼）。
+- 生成時以 `GenerationParams.loras` 傳遞。sd-server 不解析提示詞裡的 `<lora:...>`，只接受請求的 `lora` 欄位。
+- 不適用目前模型的 LoRA 會提醒並略過，避免整張圖失敗。
+- `tests/real/lora.test.ts` 真的畫三張圖，確認套用 LoRA 會改變圖片、取消後恢復。
+
+## 訓練 LoRA（training/）
+- 本機訓練需要 NVIDIA 顯示卡，擁有者沒有，所以在 Google Colab 免費版訓練。Colab 禁止免費使用者以網頁介面為主要操作方式（例如 Gradio），因此做成筆記本表單，不架網頁。
+- `train_lora.py` 呼叫鎖定版本的 kohya-ss/sd-scripts：整理圖片 → 下載模型 → 自動標註（wd-vit-tagger-v3，Apache-2.0）→ 訓練。模型與標註工具都核對 SHA-256。
+- `train_lora.ipynb` 由 `build_notebook.py` 產生，不要直接修改。改了 `train_lora.py` 或 `catalog/models.json` 後要重新產生，測試會檢查。
+- `.github/workflows/training.yml` 用 CPU 真的訓練 20 步，再用引擎套用結果畫圖，並確認軟體能匯入。它無法測試 Colab 本身與顯示卡設定（fp16、AdamW8bit）。

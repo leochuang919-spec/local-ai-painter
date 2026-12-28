@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { GenerationParams, ModelFamily, ModelInfo, ParamField } from '@lap/engine-api';
 import { catalogFor, defaultNegative, hasChinese, STYLE_PRESETS, type StyleId } from '../draw/prompt';
 import { zhTW as t } from '../i18n/zh-TW';
@@ -15,6 +15,8 @@ interface Props {
   onStyle: (id: StyleId) => void;
   errors: Partial<Record<ParamField, string>>;
   onDownloadModels?: () => void;
+  /** 放在模型卡片下方的 LoRA 區塊 */
+  loraSlot?: ReactNode;
 }
 
 type SizePreset = { w: number; h: number; kind: keyof typeof t.sizes };
@@ -34,7 +36,7 @@ export const SIZE_PRESETS: Record<ModelFamily, SizePreset[]> = {
   unknown: [{ w: 512, h: 512, kind: 'square' }],
 };
 
-export function GenerateForm({ models, params, onChange, onModel, styleId, onStyle, errors, onDownloadModels }: Props) {
+export function GenerateForm({ models, params, onChange, onModel, styleId, onStyle, errors, onDownloadModels, loraSlot }: Props) {
   const [negativeOpen, setNegativeOpen] = useState(false);
   const model = models.find((m) => m.id === params.modelId);
   const preset = defaultNegative(catalogFor(model));
@@ -88,6 +90,8 @@ export function GenerateForm({ models, params, onChange, onModel, styleId, onSty
         onDownload={onDownloadModels}
         error={errors.modelId}
       />
+
+      {loraSlot}
 
       <section className="block" aria-labelledby="size-title">
         <h2 id="size-title">{t.form.size}</h2>

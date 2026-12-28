@@ -149,6 +149,13 @@ describe('SdCppEngine', () => {
     expect(body.model).toMatchObject({ recipe: 'sdxl-checkpoint' });
   });
 
+  it('把 LoRA 放在 lora 欄位（sd-server 不解析提示詞裡的標籤）', () => {
+    const e = engine(fakeServer({}).fetch);
+    expect(e.buildRequest(params, 1).lora).toEqual([]);
+    const body = e.buildRequest({ ...params, loras: [{ id: 'a.safetensors', strength: 0.8 }] }, 1);
+    expect(body.lora).toEqual([{ path: 'a.safetensors', multiplier: 0.8 }]);
+  });
+
   it('接著改時送出原圖與修改幅度，沒有原圖時不送', () => {
     const e = new SdCppEngine({ baseUrl: 'http://x' });
     expect(e.buildRequest(params, 1)).not.toHaveProperty('init_image');
