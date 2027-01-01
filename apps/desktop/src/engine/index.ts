@@ -1,6 +1,8 @@
 import type { EngineAdapter, EngineErrorCode, GeneratedImage, ModelInfo } from '@lap/engine-api';
 import { MockEngine } from '@lap/mock-engine';
 import { SdCppEngine, type FetchLike } from '@lap/sdcpp-engine';
+import googleConfig from '../../../../catalog/google.json';
+import { desktopAccount, mockAccount, type AccountProvider } from '../account/provider';
 import { CATALOG } from '../models/catalog';
 import { desktopModelStore, mockModelStore, type ModelStore } from '../models/store';
 
@@ -55,6 +57,8 @@ export type EngineResolution =
       readLog?: () => Promise<string>;
       /** 把圖片存到「下載項目」，回傳完整路徑 */
       saveImage?: (img: GeneratedImage) => Promise<string>;
+      /** 帳號登入；還沒設定 Google 用戶端 ID 時沒有這項 */
+      account?: AccountProvider;
     }
   | { kind: 'error'; reason: 'not-bundled' | 'start-failed'; detail: string };
 
@@ -90,6 +94,7 @@ export async function resolveEngine(
         fresh ? undefined : CATALOG.map((m) => ({ id: m.file, name: m.file, family: m.family, sizeBytes: m.sizeBytes, license: m.license })),
       ),
       modelStore: mockModelStore(fresh ? { installed: [] } : {}),
+      account: mockAccount(),
     };
   }
   try {
@@ -106,6 +111,7 @@ export async function resolveEngine(
       modelStore: desktopModelStore(bridge),
       readLog: () => bridge.invoke<string>('engine_log'),
       saveImage: (img) => bridge.invoke<string>('image_save', { dataUrl: img.dataUrl, seed: img.seed }),
+      account: googleConfig.clientId ? desktopAccount(bridge) : undefined,
     };
   } catch (e) {
     const detail = String(e);

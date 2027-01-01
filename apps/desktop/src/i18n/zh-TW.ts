@@ -1,4 +1,5 @@
 import type { EngineErrorCode, ParamField, ParamIssue } from '@lap/engine-api';
+import type { CloudErrorCode } from '../account/cloud';
 import type { TagName } from '../draw/tags';
 
 /** 繁體中文介面文字。日後加入其他語言時，新增同樣結構的檔案即可。 */
@@ -21,6 +22,7 @@ export const zhTW = {
     draw: '繪圖',
     models: '模型',
     history: '歷史',
+    account: '帳號',
     label: '主選單',
   },
   models: {
@@ -73,7 +75,7 @@ export const zhTW = {
     title: '歡迎使用本機 AI 繪圖',
     points: [
       '完全免費，不需要點數或訂閱。',
-      '圖片在你自己的電腦上產生，不會上傳到網路。',
+      '圖片在你自己的電腦上產生。只有登入帳號後，才會備份到你自己的 Google 雲端硬碟。',
       '開始前，需要先下載一個 AI 模型（只要下載一次）。',
     ],
     tip: '不確定選哪個？想畫一般圖片選「Stable Diffusion 1.5」，想畫二次元動漫選「AAM AnyLoRA Anime Mix」，一般電腦都能使用。',
@@ -210,7 +212,7 @@ export const zhTW = {
     negativeReset: '重設為預設值',
     negativeHelp: '寫在這裡的東西會盡量避免出現。已經填好常用的內容，通常不用改。',
     negativePlaceholder: '用英文，例如：blurry, text',
-    privacy: '圖片都在這台電腦上產生，不用點數，也不會上傳。',
+    privacy: '圖片都在這台電腦上產生，不用點數。沒有登入帳號就不會上傳。',
     size: '圖片尺寸',
     steps: '步數',
     stepsHint: '越多越精細，但越慢',
@@ -256,9 +258,53 @@ export const zhTW = {
     empty: '還沒有畫過圖。',
     clear: '清除紀錄',
     clearConfirm: '全部清除後無法復原，確定嗎？',
+    clearConfirmCloud: '這個帳號在雲端硬碟和其他電腦上的這些圖也會一起刪除，確定嗎？',
     clearYes: '確定清除',
     clearNo: '保留',
-    note: '紀錄空間有限，太舊的圖會自動移除。喜歡的圖請按「下載」存起來。',
+    note: '這台電腦會保留最近 100 張，更舊的會自動移除。登入帳號後，更舊的圖仍會留在你的 Google 雲端硬碟。',
+  },
+  account: {
+    title: '帳號與同步',
+    intro: '登入後，畫好的圖、對話、歷史紀錄和設定會存到你自己的 Google 雲端硬碟。換一台電腦登入同一個帳號，就能接著用。',
+    points: [
+      '每個人只看得到自己帳號的圖。',
+      '本軟體只能存取自己建立的檔案，看不到你雲端硬碟裡的其他東西。',
+      '模型檔很大，不會上傳，換電腦後要重新下載。',
+      '不登入也能正常畫圖。',
+    ],
+    signIn: '用 Google 帳號登入',
+    waitingTitle: '請在瀏覽器完成登入',
+    waiting: '已經幫你打開瀏覽器。登入並按「允許」之後，這裡會自動繼續。',
+    cancel: '取消',
+    signedIn: '已登入：{email}',
+    signOut: '登出',
+    signOutNote: '登出後，圖片仍會留在雲端硬碟，下次登入就會回來。',
+    busy: '正在畫圖，畫完後才能登入或登出。',
+    syncNow: '立即同步',
+    syncing: '同步中…',
+    synced: '已同步（{time}）',
+    notSynced: '還沒同步',
+    folder: '圖片放在雲端硬碟的「本機 AI 繪圖」資料夾，用手機也能看。',
+    importTitle: '這台電腦有 {count} 張登入前畫的圖',
+    importNote: '如果這些是你畫的，可以放進這個帳號，之後會同步到雲端。',
+    import: '放進我的帳號',
+    /** 雲端硬碟裡的資料夾與檔案名稱 */
+    driveNames: { folder: '本機 AI 繪圖', prefs: '設定.json', chat: '對話.json' },
+    /** 瀏覽器登入完成後顯示的文字 */
+    browserPage: {
+      ok: '登入完成，可以關閉這個網頁，回到「本機 AI 繪圖」。',
+      failed: '登入沒有完成，請回到「本機 AI 繪圖」再試一次。',
+    },
+    errors: {
+      SIGNED_OUT: '登入已過期，請登出後重新登入。圖片都還在這台電腦上。',
+      NETWORK: '連不上網路，圖片先留在這台電腦上，連上後會自動同步。',
+      QUOTA: '你的 Google 雲端硬碟滿了，新的圖暫時無法上傳。請清出空間後按「立即同步」。',
+      CLOUD: 'Google 雲端硬碟暫時無法使用，稍後會自動再試。',
+      CANCELLED: '已取消登入。',
+      TIMEOUT: '等太久沒有完成登入，請再試一次。',
+      DRIVE_NOT_ALLOWED: '沒有取得雲端硬碟的權限。請再登入一次，並勾選允許存取雲端硬碟的項目。',
+      UNKNOWN: '帳號功能發生錯誤，請再試一次。',
+    } satisfies Record<CloudErrorCode, string>,
   },
   errors: {
     OUT_OF_MEMORY: '記憶體不足。請降低圖片尺寸或生成張數後再試一次。',

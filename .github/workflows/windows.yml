@@ -31,6 +31,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: 打包
         run: npx tauri build --config src-tauri/tauri.engines.conf.json
+        env:
+          # 選用：Google 登入（見 docs/google-login.md）
+          LAP_GOOGLE_CLIENT_SECRET: ${{ secrets.LAP_GOOGLE_CLIENT_SECRET }}
         working-directory: apps/desktop
       - name: 上傳安裝檔
         uses: actions/upload-artifact@v4
